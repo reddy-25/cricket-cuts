@@ -1,0 +1,127 @@
+{
+  "setup": {
+    "machine": "MacBook Pro M3 Pro, CPU only",
+    "video": "synthetic 200 s, 640x360 @ 10 fps (cricket-cuts synth --preset <p>)",
+    "ocr": "RapidOCR (onnxruntime), sampled every 1 s",
+    "tolerance_s": 10,
+    "asr": "off",
+    "vlm": "off",
+    "date": "2026-12-30"
+  },
+  "results": {
+    "default": {
+      "wall_s": 2.22,
+      "stage_s": {
+        "extract": 0.061,
+        "audio": 0.104,
+        "scoreboard": 1.169,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 0.0,
+        "cut": 0.854
+      },
+      "reel_s": 63.85,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.76
+    },
+    "hard": {
+      "wall_s": 2.18,
+      "stage_s": {
+        "extract": 0.058,
+        "audio": 0.072,
+        "scoreboard": 1.179,
+        "asr": 0.0,
+        "fusion": 0.001,
+        "vlm": 0.0,
+        "cut": 0.843
+      },
+      "reel_s": 63.15,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.833,
+        "recall": 0.833,
+        "f1": 0.833
+      },
+      "per_type": {
+        "four": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.61
+    }
+  }
+}

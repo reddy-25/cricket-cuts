@@ -1,16 +1,18 @@
+# syntax=docker/dockerfile:1
 # Static ffmpeg/ffprobe builds: avoids pulling ~400 MB of Debian GPU/X11 dependencies with apt's ffmpeg.
 FROM mwader/static-ffmpeg:9.1-1 AS ffmpeg
 
 FROM python:3.12-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 
 WORKDIR /srv
 COPY pyproject.toml ./
 COPY app ./app
 # RapidOCR depends on the GUI build of OpenCV, which needs libGL; swap in the headless wheel instead.
-RUN pip install . \
+# The pip cache mount keeps downloaded wheels across rebuilds without baking them into the image.
+RUN --mount=type=cache,target=/root/.cache/pip pip install . \
  && pip uninstall -y opencv-python \
  && pip install "opencv-python-headless>=4.8" \
  && python -c "import cv2, rapidocr_onnxruntime" \

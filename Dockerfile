@@ -1,16 +1,20 @@
-FROM python:3.12-slim AS base
+# Static ffmpeg/ffprobe builds: avoids pulling ~400 MB of Debian GPU/X11 dependencies with apt's ffmpeg.
+FROM mwader/static-ffmpeg:9.1-1 AS ffmpeg
+
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-
-# ffmpeg for media; libgl1/libglib2.0 are runtime deps of the OpenCV wheel RapidOCR pulls in.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg libgl1 libglib2.0-0 \
- && rm -rf /var/lib/apt/lists/*
+COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 
 WORKDIR /srv
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install . && useradd --create-home --uid 1000 app && mkdir -p /data && chown app /data
+# RapidOCR depends on the GUI build of OpenCV, which needs libGL; swap in the headless wheel instead.
+RUN pip install . \
+ && pip uninstall -y opencv-python \
+ && pip install "opencv-python-headless>=4.8" \
+ && python -c "import cv2, rapidocr_onnxruntime" \
+ && useradd --create-home --uid 1000 app && mkdir -p /data && chown app /data
 COPY alembic.ini ./
 COPY alembic ./alembic
 

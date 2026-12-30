@@ -15,30 +15,32 @@ from app.models.job import TERMINAL, Job, ProgressEvent
 from app.services.jobs import JobService
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+# Server-side file paths are internal; clients download artifacts through the endpoints below.
+_HIDDEN = {"input_path", "highlights_path", "chapters_path"}
 Service = Annotated[JobService, Depends(get_job_service)]
 
 
-@router.post("", status_code=status.HTTP_202_ACCEPTED)
+@router.post("", status_code=status.HTTP_202_ACCEPTED, response_model_exclude=_HIDDEN)
 def create_job(file: UploadFile, service: Service) -> Job:
     return service.submit_upload(file.file, file.filename or "upload.mp4")
 
 
-@router.get("")
+@router.get("", response_model_exclude=_HIDDEN)
 def list_jobs(service: Service, limit: int = 50) -> list[Job]:
     return service.recent(limit)
 
 
-@router.get("/{job_id}")
+@router.get("/{job_id}", response_model_exclude=_HIDDEN)
 def get_job(job_id: UUID, service: Service) -> Job:
     return service.get(job_id)
 
 
-@router.post("/{job_id}/cancel")
+@router.post("/{job_id}/cancel", response_model_exclude=_HIDDEN)
 def cancel_job(job_id: UUID, service: Service) -> Job:
     return service.cancel(job_id)
 
 
-@router.post("/{job_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/{job_id}/retry", status_code=status.HTTP_202_ACCEPTED, response_model_exclude=_HIDDEN)
 def retry_job(job_id: UUID, service: Service) -> Job:
     return service.retry(job_id)
 

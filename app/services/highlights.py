@@ -4,7 +4,7 @@ from uuid import UUID
 
 from opentelemetry import trace
 
-from app.core.errors import CricketCutsError, InvalidTransitionError
+from app.core.errors import CricketCutsError, InvalidTransitionError, MediaError, ScoreboardNotFoundError
 from app.core.logging import get_logger
 from app.models.job import Job, JobStatus, ProgressEvent, Stage
 from app.pipeline.runner import Pipeline, PipelineResult
@@ -76,6 +76,15 @@ class HighlightService:
                 )
             except JobCancelledError:
                 log.info("job_cancelled")
+                return None
+            except (MediaError, ScoreboardNotFoundError) as exc:
+                # Bad input, not a transient fault: retrying cannot help, so fail now and do not re-raise.
+                span.record_exception(exc)
+                log.warning("job_failed_permanently", error=str(exc)[:500])
+                with suppress(InvalidTransitionError):
+                    self._emit(
+                        self._jobs.transition(job_id, JobStatus.FAILED, error=f"{type(exc).__name__}: {exc}"[:2000])
+                    )
                 return None
             except Exception as exc:
                 span.record_exception(exc)

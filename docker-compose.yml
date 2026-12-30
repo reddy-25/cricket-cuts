@@ -1,7 +1,6 @@
 name: cricket-cuts
 
 x-app: &app
-  build: .
   image: cricket-cuts:dev
   env_file: .env
   environment:
@@ -45,6 +44,7 @@ services:
 
   migrate:
     <<: *app
+    build: .  # built once here; api and worker reuse the image
     command: ["alembic", "upgrade", "head"]
     restart: "no"
     depends_on:

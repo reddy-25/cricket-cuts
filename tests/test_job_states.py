@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from opentelemetry import trace
 
-from app.core.errors import InvalidTransitionError
+from app.core.errors import InvalidTransitionError, MediaError
 from app.models.events import ChaptersDoc
 from app.models.job import Job, JobStatus, Stage, can_transition
 from app.pipeline.runner import PipelineResult, ProgressFn
@@ -101,6 +101,13 @@ def test_failure_requeues_while_retries_remain_then_fails(repo: InMemoryJobRepos
     failed = repo.get(job.id)
     assert (failed.status, failed.attempts) == (JobStatus.FAILED, 2)
     assert failed.error and "ffmpeg died" in failed.error
+
+
+def test_bad_input_fails_without_retry(repo: InMemoryJobRepository, tmp_path: Path) -> None:
+    job = _job(repo)
+    svc, _ = _service(repo, FakeRunner(tmp_path, fail=MediaError("no video stream")), tmp_path)
+    assert svc.process(job.id, will_retry=True) is None  # returns instead of raising, so the queue won't retry
+    assert repo.get(job.id).status == JobStatus.FAILED
 
 
 def test_cancel_during_run_stops_at_next_stage(repo: InMemoryJobRepository, tmp_path: Path) -> None:

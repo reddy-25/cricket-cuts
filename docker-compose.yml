@@ -1,0 +1,76 @@
+name: cricket-cuts
+
+x-app: &app
+  build: .
+  image: cricket-cuts:dev
+  env_file: .env
+  environment:
+    CC_DATABASE_URL: postgresql+psycopg://cricket:cricket@postgres:5432/cricket
+    CC_REDIS_URL: redis://redis:6379/0
+    CC_OLLAMA_URL: http://host.docker.internal:11434
+    CC_DATA_DIR: /data
+  volumes:
+    - data:/data
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cricket
+      POSTGRES_PASSWORD: cricket
+      POSTGRES_DB: cricket
+    ports: ["127.0.0.1:8332:5432"]
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cricket"]
+      interval: 5s
+      retries: 10
+    mem_limit: 256m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "60", "1", "--maxmemory", "96mb"]
+    ports: ["127.0.0.1:8379:6379"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    mem_limit: 128m
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8301:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      retries: 5
+    mem_limit: 512m
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.workers.main"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    mem_limit: 1536m
+
+volumes:
+  data:
+  pg:
+  redis:

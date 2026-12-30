@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+.env
+data/
+out/
+# never commit match footage; synthetic fixtures are generated at test time
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.ts
+*.webm
+*.wav

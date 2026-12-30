@@ -1,0 +1,93 @@
+"""Composition root: the only place that knows which implementation backs each interface."""
+
+from dataclasses import dataclass
+
+from opentelemetry import trace
+from sqlalchemy import Engine, create_engine
+
+from app.core.config import Settings
+from app.core.telemetry import configure_tracing
+from app.pipeline.asr import KeywordSpotter, NullKeywordSpotter
+from app.pipeline.audio import EnergyPeakDetector
+from app.pipeline.fusion import RuleFusion
+from app.pipeline.ocr.engine import OcrEngine, RapidOcrEngine
+from app.pipeline.runner import PipelineRunner
+from app.pipeline.vlm import EventConfirmer, OllamaConfirmer, PassThroughConfirmer
+from app.repositories.base import EventRepository, JobRepository
+from app.repositories.memory import InMemoryEventRepository, InMemoryJobRepository
+from app.repositories.postgres import PostgresEventRepository, PostgresJobRepository
+from app.services.highlights import HighlightService
+from app.services.jobs import JobService
+from app.services.progress import InMemoryProgressBus, ProgressBus, RedisProgressBus
+from app.services.queue import InlineJobQueue, JobQueue, RqJobQueue
+from app.services.storage import LocalStorage
+
+
+@dataclass
+class Container:
+    settings: Settings
+    tracer: trace.Tracer
+    jobs_repo: JobRepository
+    events_repo: EventRepository
+    storage: LocalStorage
+    bus: ProgressBus
+    queue: JobQueue
+    job_service: JobService
+    engine: Engine | None = None
+    _runner: PipelineRunner | None = None
+    _ocr: OcrEngine | None = None
+
+    def runner(self) -> PipelineRunner:
+        # Built on first use: the API process never loads OCR or ASR models.
+        if self._runner is None:
+            self._runner = build_runner(self.settings, self.tracer, self._ocr)
+        return self._runner
+
+    def highlight_service(self) -> HighlightService:
+        return HighlightService(self.jobs_repo, self.events_repo, self.runner(), self.storage, self.bus, self.tracer)
+
+
+def build_runner(settings: Settings, tracer: trace.Tracer, ocr: OcrEngine | None = None) -> PipelineRunner:
+    cfg = settings.pipeline
+    spotter: KeywordSpotter = NullKeywordSpotter()
+    if cfg.asr_enabled:
+        from app.pipeline.asr import WhisperKeywordSpotter
+
+        spotter = WhisperKeywordSpotter(cfg.asr_model)
+    confirmer: EventConfirmer = PassThroughConfirmer()
+    if cfg.vlm_enabled:
+        confirmer = OllamaConfirmer(settings.ollama_url, cfg.vlm_model, cfg.vlm_frames)
+    return PipelineRunner(
+        cfg, EnergyPeakDetector(cfg), ocr or RapidOcrEngine(), spotter, RuleFusion(cfg), confirmer, tracer
+    )
+
+
+def build_container(settings: Settings, local: bool = False) -> Container:
+    """`local=True` wires in-memory repositories and an inline queue: no Postgres or Redis needed (CLI, tests)."""
+    tracer = configure_tracing(settings.service_name, settings.otel_endpoint)
+    storage = LocalStorage(settings.data_dir)
+    jobs_repo: JobRepository
+    events_repo: EventRepository
+    bus: ProgressBus
+    queue: JobQueue
+    engine: Engine | None = None
+    if local:
+        jobs_repo, events_repo = InMemoryJobRepository(), InMemoryEventRepository()
+        bus, queue = InMemoryProgressBus(), InlineJobQueue()
+    else:
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        jobs_repo, events_repo = PostgresJobRepository(engine), PostgresEventRepository(engine)
+        bus = RedisProgressBus(settings.redis_url)
+        queue = RqJobQueue(settings.redis_url, settings.queue_name, settings.job_timeout_s, settings.job_max_retries)
+    service = JobService(jobs_repo, events_repo, queue, storage, bus, settings.max_upload_mb * 1024 * 1024)
+    return Container(
+        settings=settings,
+        tracer=tracer,
+        jobs_repo=jobs_repo,
+        events_repo=events_repo,
+        storage=storage,
+        bus=bus,
+        queue=queue,
+        job_service=service,
+        engine=engine,
+    )

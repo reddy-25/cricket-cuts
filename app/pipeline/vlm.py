@@ -105,7 +105,9 @@ class OllamaConfirmer:
         )
         resp.raise_for_status()
         self.calls += 1
-        raw = resp.json().get("message", {}).get("content", "")
+        message = resp.json().get("message", {})
+        # With think=false some Ollama builds return qwen3-vl's structured answer in "thinking", not "content".
+        raw = message.get("content") or message.get("thinking") or ""
         try:
             answer = json.loads(raw)
             return Answer(

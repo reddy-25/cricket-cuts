@@ -1,6 +1,7 @@
 """Thin ffmpeg/ffprobe wrappers. Frames are streamed as raw RGB so memory stays flat on 8-hour matches."""
 
 import json
+import math
 import subprocess
 import wave
 from collections.abc import Iterator
@@ -84,14 +85,25 @@ def load_wav(path: Path) -> tuple[NDArray[np.float32], int]:
 
 
 def iter_frames(
-    src: Path, info: VideoInfo, every_s: float, crop: Region | None = None, start_s: float = 0.0
+    src: Path,
+    info: VideoInfo,
+    every_s: float,
+    crop: Region | None = None,
+    start_s: float = 0.0,
+    duration_s: float | None = None,
+    scale: tuple[int, int] | None = None,
 ) -> Iterator[tuple[float, Frame]]:
-    """Yield (timestamp, RGB frame) every `every_s` seconds, optionally cropped by ffmpeg itself."""
+    """Yield (timestamp, RGB frame) every `every_s` seconds in [start_s, start_s + duration_s), optionally
+    cropped and/or scaled by ffmpeg itself."""
     filters = [f"fps=1/{every_s}:round=up"]
     w, h = info.width, info.height
     if crop is not None:
         filters.append(f"crop={crop.w}:{crop.h}:{crop.x}:{crop.y}")
         w, h = crop.w, crop.h
+    if scale is not None:
+        filters.append(f"scale={scale[0]}:{scale[1]}")
+        w, h = scale
+    limit = math.ceil(duration_s / every_s - 1e-9) if duration_s is not None else None
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -101,6 +113,7 @@ def iter_frames(
         f"{start_s:.3f}",
         "-i",
         str(src),
+        *(["-t", f"{duration_s + every_s:.3f}"] if duration_s is not None else []),
         "-an",
         "-vf",
         ",".join(filters),
@@ -114,13 +127,17 @@ def iter_frames(
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
         assert proc.stdout is not None
         i = 0
-        while True:
+        while limit is None or i < limit:
             buf = proc.stdout.read(frame_bytes)
             if len(buf) < frame_bytes:
                 break
             # With round=up, output frame i is the source frame at t = i * every_s (to within one frame).
             yield start_s + i * every_s, np.frombuffer(buf, dtype=np.uint8).reshape(h, w, 3)
             i += 1
+        if limit is not None and i >= limit:
+            proc.kill()  # window done; ffmpeg may still be decoding past it
+            proc.wait()
+            return
         proc.stdout.close()
         stderr = proc.stderr.read() if proc.stderr else b""
         if proc.wait() != 0:

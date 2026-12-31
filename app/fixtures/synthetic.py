@@ -46,6 +46,9 @@ class SyntheticSpec:
     replays: tuple[tuple[float, float, float], ...] = ()
     commentary: bool = True  # spoken lines via local TTS; skipped silently when no engine is installed
     graphics: bool = True  # "FOUR" / "SIX" / "WICKET" / "DROPPED" banners 2-8 s after the event
+    # Batting strip above the scoreboard: batters in order of arrival, first two at the crease, first on strike.
+    batters: tuple[str, ...] = ()
+    batter_start: tuple[int, int] = (0, 0)
     speech_gain: float = 0.1  # speech RMS: the commentary mic sits well above the crowd (murmur RMS ~0.02)
     deliveries: tuple[Delivery, ...] = field(
         default_factory=lambda: (
@@ -78,7 +81,11 @@ def hard_spec() -> SyntheticSpec:
 def broadcast_spec() -> SyntheticSpec:
     """Replays the way broadcasts do them: a few seconds after the six and the second wicket, the action is
     shown again with the scoreboard off, so both score updates are only revealed when the replay ends."""
-    return SyntheticSpec(replays=((104.0, 114.0, 94.0), (164.0, 171.0, 155.0)))
+    return SyntheticSpec(
+        replays=((104.0, 114.0, 94.0), (164.0, 171.0, 155.0)),
+        batters=("KOHLI", "GILL", "PANT", "JADEJA"),
+        batter_start=(40, 46),  # Gill reaches 50 with the four at 40 s
+    )
 
 
 PRESETS = {"default": SyntheticSpec, "hard": hard_spec, "broadcast": broadcast_spec}
@@ -102,7 +109,32 @@ def truth_events(spec: SyntheticSpec) -> list[dict[str, object]]:
             events.append({"type": EventType.FOUR.value, "t": d.t})
         if before // 50 < runs // 50:
             events.append({"type": EventType.MILESTONE.value, "t": d.t})
-    return events
+    events += [{"type": EventType.MILESTONE.value, "t": t} for t, _, _ in batting(spec, spec.duration_s)[1]]
+    return sorted(events, key=lambda e: float(str(e["t"])))
+
+
+def batting(spec: SyntheticSpec, upto: float) -> tuple[list[tuple[str, int]], list[tuple[float, str, int]]]:
+    """Batters at the crease (striker first) after every delivery before `upto`, and batter milestones so far.
+
+    The striker gets the delivery's runs, odd runs swap the strike, and a wicket brings in the next batter."""
+    if not spec.batters:
+        return [], []
+    names = [spec.batters[0], spec.batters[1]]
+    runs = list(spec.batter_start)
+    incoming = list(spec.batters[2:])
+    milestones: list[tuple[float, str, int]] = []
+    for d in spec.deliveries:
+        if d.t >= upto:
+            break
+        before = runs[0]
+        runs[0] += d.runs
+        milestones += [(d.t, names[0], m) for m in (50, 100) if before < m <= runs[0]]
+        if d.wicket:
+            names[0], runs[0] = (incoming.pop(0) if incoming else "NEW"), 0
+        if d.runs % 2:
+            names.reverse()
+            runs.reverse()
+    return list(zip(names, runs, strict=True)), milestones
 
 
 def _score_at(spec: SyntheticSpec, t: float) -> tuple[int, int, int]:
@@ -153,6 +185,8 @@ def commentary_lines(spec: SyntheticSpec) -> list[tuple[float, str]]:
             continue
         if before // 50 < runs // 50:
             said += f" And that brings up the {runs // 50 * 50} for the team."
+        for _, name, m in [x for x in batting(spec, d.t + 0.1)[1] if x[0] == d.t]:
+            said += f" And that is {'fifty' if m == 50 else 'a hundred'} for {name.title()}!"
         lines.append((d.t + 1.0, said))
     return lines
 
@@ -274,6 +308,11 @@ def generate(out: Path, spec: SyntheticSpec | None = None, seed: int = 7) -> tup
         elif not any(a <= t < b for a, b in spec.hidden):
             draw.rectangle([16, spec.height - 54, 276, spec.height - 14], fill=(12, 24, 70))
             draw.text((28, spec.height - 48), text, font=font, fill=(255, 255, 255))
+            crease, _ = batting(spec, t - spec.score_lag_s)
+            if crease:
+                strip = "   ".join(f"{name} {runs}{'*' if i == 0 else ''}" for i, (name, runs) in enumerate(crease))
+                draw.rectangle([16, spec.height - 96, 336, spec.height - 62], fill=(30, 30, 30))
+                draw.text((28, spec.height - 91), strip, font=font, fill=(240, 240, 240))
         proc.stdin.write(img.tobytes())
     proc.stdin.close()
     if proc.wait() != 0:

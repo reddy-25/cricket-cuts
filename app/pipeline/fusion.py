@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from app.core.config import PipelineSettings
-from app.models.events import AudioPeak, Candidate, EventType, KeywordHit, ScoreChange, ScoreReading
+from app.models.events import AudioPeak, BatterMilestone, Candidate, EventType, KeywordHit, ScoreChange, ScoreReading
 
 _SCORE_WEIGHT = 0.6
 _AUDIO_WEIGHT = 0.25
@@ -20,6 +20,7 @@ class Fusion(Protocol):
         peaks: list[AudioPeak],
         keywords: list[KeywordHit],
         gaps: Sequence[Span] = (),
+        batters: Sequence[BatterMilestone] = (),
     ) -> list[Candidate]: ...
 
 
@@ -85,13 +86,16 @@ class RuleFusion:
         peaks: list[AudioPeak],
         keywords: list[KeywordHit],
         gaps: Sequence[Span] = (),
+        batters: Sequence[BatterMilestone] = (),
     ) -> list[Candidate]:
         cfg = self._cfg
         used: set[int] = set()
+        used_batters: set[int] = set()
         out: list[Candidate] = []
         for ch in changes:
             types = _types_for(ch)
-            if not types:
+            slack = 2 * cfg.ocr_interval_s + 1.0
+            if not types and not any(abs(m.t - ch.t) <= slack for m in batters):
                 continue
             gap = self._gap_before(ch.t, gaps)
             alternatives: list[float] = []
@@ -122,21 +126,54 @@ class RuleFusion:
             else:
                 anchor = gap[0] if gap is not None else ch.t
                 t, audio = max(0.0, anchor - cfg.fusion_default_score_lag_s), 0.0
-            for typ in types:
+            detail = f"{ch.before.runs}/{ch.before.wickets} -> {ch.after.runs}/{ch.after.wickets}"
+            # Batter milestones: the batting strip updates with the total, so they share this change's time.
+            slack = 2 * cfg.ocr_interval_s + 1.0
+            mine = [i for i, m in enumerate(batters) if i not in used_batters and abs(m.t - ch.t) <= slack]
+            used_batters.update(mine)
+            entries: list[tuple[EventType, str, dict[str, float]]] = [(typ, detail, {}) for typ in types]
+            entries += [(EventType.MILESTONE, f"{batters[i].name} {batters[i].runs}", {"batter": 1.0}) for i in mine]
+            if not entries:
+                continue
+            for typ, text, extra in entries:
                 kw = 1.0 if self._has_keyword(keywords, typ, t, cfg.fusion_keyword_window_s) else 0.0
-                signals = {"scoreboard": 1.0, "audio": round(audio, 3), "keyword": kw}
+                signals = {"scoreboard": 1.0, "audio": round(audio, 3), "keyword": kw, **extra}
                 if gap is not None:
                     signals["gap"] = 1.0
                 conf = _SCORE_WEIGHT + _AUDIO_WEIGHT * audio + _KEYWORD_WEIGHT * kw
-                detail = f"{ch.before.runs}/{ch.before.wickets} -> {ch.after.runs}/{ch.after.wickets}"
                 out.append(
                     Candidate(
                         type=typ,
                         t=round(t, 2),
                         confidence=round(min(1.0, conf), 3),
                         signals=signals,
-                        detail=detail,
+                        detail=text,
                         alternatives=alternatives,
+                    )
+                )
+            # No batting strip on screen: a commentator's "fifty"/"hundred" on a scoring shot still marks one.
+            if EventType.MILESTONE not in [e[0] for e in entries] and self._has_keyword(
+                keywords, EventType.MILESTONE, t, cfg.fusion_keyword_window_s
+            ):
+                out.append(
+                    Candidate(
+                        type=EventType.MILESTONE,
+                        t=round(t, 2),
+                        confidence=round(0.45 + _AUDIO_WEIGHT * audio, 3),
+                        signals={"scoreboard": 1.0, "audio": round(audio, 3), "keyword": 1.0},
+                        detail="batter milestone (commentary)",
+                    )
+                )
+
+        for i, m in enumerate(batters):
+            if i not in used_batters:  # strip read but the total missed: place it one graphics lag earlier
+                out.append(
+                    Candidate(
+                        type=EventType.MILESTONE,
+                        t=round(max(0.0, m.t - cfg.fusion_default_score_lag_s), 2),
+                        confidence=_SCORE_WEIGHT,
+                        signals={"scoreboard": 1.0, "audio": 0.0, "keyword": 0.0, "batter": 1.0},
+                        detail=f"{m.name} {m.runs}",
                     )
                 )
 

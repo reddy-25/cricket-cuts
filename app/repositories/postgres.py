@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -63,6 +64,11 @@ class PostgresJobRepository:
         if row is None:
             raise NotFoundError(f"job {job_id} not found")
         return _job(row)
+
+    def stale_running(self, older_than: datetime) -> list[Job]:
+        stmt = select(jobs).where(jobs.c.status == JobStatus.RUNNING, jobs.c.updated_at < older_than)
+        with self._engine.connect() as conn:
+            return [_job(r) for r in conn.execute(stmt).mappings().all()]
 
 
 class PostgresEventRepository:

@@ -43,6 +43,9 @@ class InMemoryJobRepository:
             self._jobs[job_id] = job
             return job
 
+    def stale_running(self, older_than: datetime) -> list[Job]:
+        return [j for j in self._jobs.values() if j.status == JobStatus.RUNNING and j.updated_at < older_than]
+
 
 class InMemoryEventRepository:
     def __init__(self) -> None:

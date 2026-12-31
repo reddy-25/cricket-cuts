@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -21,6 +22,10 @@ class JobRepository(Protocol):
         ...
 
     def set_progress(self, job_id: UUID, stage: Stage, progress: float) -> Job: ...
+
+    def stale_running(self, older_than: datetime) -> list[Job]:
+        """RUNNING jobs whose row has not been touched since `older_than` (no progress, no heartbeat)."""
+        ...
 
 
 class EventRepository(Protocol):

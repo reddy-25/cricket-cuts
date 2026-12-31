@@ -52,12 +52,12 @@ services:
 
   api:
     <<: *app
-    ports: ["127.0.0.1:8301:8000"]
+    ports: ["127.0.0.1:8301:8301"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8301/health')"]
       interval: 10s
       retries: 5
     mem_limit: 512m
@@ -69,6 +69,15 @@ services:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
     mem_limit: 1536m
+
+  # Requeues RUNNING jobs that stopped making progress and that RQ no longer owns (see DESIGN.md, failures).
+  reaper:
+    <<: *app
+    command: ["cricket-cuts", "reap", "--loop", "60"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    mem_limit: 256m
 
 volumes:
   data:

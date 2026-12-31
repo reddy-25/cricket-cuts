@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Cuts</title>
+<style>
+  :root { --bg:#0f1418; --panel:#182027; --line:#26313a; --text:#e6edf2; --dim:#8a99a6; --accent:#f5b700;
+          --four:#3fa7ff; --six:#b46bff; --wicket:#ff4d5e; --milestone:#2fd18b; --excitement:#f5b700; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; }
+  header h1 { margin:0; font-size:19px; } header span { color:var(--dim); }
+  main { display:grid; grid-template-columns:300px 1fr; gap:20px; padding:20px 24px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; }
+  .drop { display:block; border:2px dashed var(--line); border-radius:8px; padding:22px 12px; text-align:center; color:var(--dim);
+          cursor:pointer; } .drop.over { border-color:var(--accent); color:var(--text); }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin:8px 0 4px; }
+  .bar > div { height:100%; width:0; background:var(--accent); transition:width .3s; }
+  ul { list-style:none; margin:0; padding:0; }
+  #jobs li { padding:8px; border-radius:6px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  #jobs li:hover, #jobs li.sel { background:var(--line); }
+  .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st { font-size:12px; color:var(--dim); } .st.succeeded { color:var(--milestone); } .st.failed { color:var(--wicket); }
+  video { width:100%; max-height:58vh; background:#000; border-radius:8px; }
+  #chapters { margin-top:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px; }
+  #chapters li { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:6px; padding:8px 10px;
+                 cursor:pointer; } #chapters li.off { opacity:.45; cursor:default; }
+  #chapters li.now { background:var(--line); } .t { color:var(--dim); font-size:12px; }
+  .type { font-weight:600; text-transform:capitalize; } .muted { color:var(--dim); } .err { color:var(--wicket); }
+  @media (max-width:800px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><h1>Cricket Cuts</h1><span>match video in, highlights reel and chapters out</span></header>
+<main>
+  <div>
+    <section>
+      <h2>Upload a match</h2>
+      <label class="drop" id="drop">Drop a video here or click to choose
+        <input type="file" id="file" accept="video/*" hidden></label>
+      <div class="bar"><div id="upbar"></div></div><div class="st" id="upmsg"></div>
+    </section>
+    <section style="margin-top:16px">
+      <h2>Jobs</h2><ul id="jobs"><li class="muted">none yet</li></ul>
+    </section>
+  </div>
+  <section>
+    <h2 id="title">No job selected</h2>
+    <div class="bar"><div id="jobbar"></div></div><div class="st" id="jobmsg"></div>
+    <video id="reel" controls preload="metadata" hidden></video>
+    <ul id="chapters"></ul>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null, source = null, chapters = [];
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function loadJobs() {
+  const jobs = await (await fetch("/jobs?limit=20")).json();
+  $("jobs").innerHTML = jobs.length ? "" : '<li class="muted">none yet</li>';
+  for (const j of jobs) {
+    const li = document.createElement("li");
+    li.className = j.id === current ? "sel" : "";
+    li.innerHTML = `<span class="name">${esc(j.original_filename)}</span><span class="st ${j.status}">${j.status}</span>`;
+    li.onclick = () => select(j.id);
+    $("jobs").appendChild(li);
+  }
+}
+
+function upload(file) {
+  const form = new FormData(); form.append("file", file);
+  const xhr = new XMLHttpRequest();
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) $("upbar").style.width = `${100 * e.loaded / e.total}%`; };
+  xhr.onload = () => {
+    if (xhr.status === 202) { $("upmsg").textContent = "queued"; select(JSON.parse(xhr.responseText).id); }
+    else { $("upmsg").innerHTML = `<span class="err">upload failed (${xhr.status})</span>`; }
+  };
+  $("upmsg").textContent = `uploading ${file.name}`;
+  xhr.open("POST", "/jobs"); xhr.send(form);
+}
+
+function select(id) {
+  current = id; history.replaceState(null, "", `#${id}`); if (source) source.close();
+  $("reel").hidden = true; $("chapters").innerHTML = ""; $("jobmsg").textContent = "";
+  loadJobs();
+  // Server-sent events: the API sends a snapshot first, then live updates until the job ends.
+  source = new EventSource(`/jobs/${id}/progress`);
+  source.addEventListener("progress", (e) => {
+    const p = JSON.parse(e.data);
+    $("title").textContent = `Job ${id.slice(0, 8)}: ${p.status}`;
+    $("jobbar").style.width = `${Math.round(100 * p.progress)}%`;
+    $("jobmsg").textContent = p.stage ? `stage: ${p.stage} (${Math.round(100 * p.progress)}%)` : "";
+    if (["succeeded", "failed", "cancelled"].includes(p.status)) { source.close(); finished(id, p.status); }
+  });
+}
+
+async function finished(id, status) {
+  loadJobs();
+  if (status !== "succeeded") {
+    const job = await (await fetch(`/jobs/${id}`)).json();
+    $("jobmsg").innerHTML = `<span class="err">${esc(job.error || status)}</span>`; return;
+  }
+  const doc = await (await fetch(`/jobs/${id}/chapters`)).json();
+  chapters = doc.chapters;
+  $("jobmsg").textContent = `${chapters.length} chapters, reel ${fmt(doc.reel_duration_s)} from ${fmt(doc.duration_s)} of video`;
+  const reel = $("reel"); reel.src = `/jobs/${id}/highlights`; reel.hidden = false;
+  $("chapters").innerHTML = "";
+  chapters.forEach((c, i) => {
+    const li = document.createElement("li");
+    li.style.setProperty("--c", `var(--${c.type})`);
+    li.className = c.reel_t == null ? "off" : "";
+    li.innerHTML = `<div class="type">${esc(c.type)}</div>
+      <div class="t">${c.reel_t == null ? "not in reel (length cap)" : `reel ${fmt(c.reel_t)}`} · match ${fmt(c.t)}
+      · ${Math.round(100 * c.confidence)}%</div><div class="t">${esc(c.detail)}</div>`;
+    if (c.reel_t != null) li.onclick = () => { reel.currentTime = c.reel_t; reel.play(); };
+    li.dataset.i = i; $("chapters").appendChild(li);
+  });
+}
+
+$("reel").addEventListener("timeupdate", () => {
+  const now = $("reel").currentTime;
+  let active = -1;
+  chapters.forEach((c, i) => { if (c.reel_t != null && c.reel_t <= now + 0.25) active = i; });
+  for (const li of $("chapters").children) li.classList.toggle("now", Number(li.dataset.i) === active);
+});
+$("file").onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]); };
+if (/^#[0-9a-f-]{36}$/.test(location.hash)) select(location.hash.slice(1)); else loadJobs();
+</script>
+</body>
+</html>

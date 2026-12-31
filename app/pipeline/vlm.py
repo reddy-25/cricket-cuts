@@ -9,7 +9,7 @@ import httpx
 
 from app.core.heavylock import HeavyLock
 from app.core.logging import get_logger
-from app.models.events import Candidate, EventType
+from app.models.events import Candidate
 from app.pipeline import media
 from app.pipeline.ticks import Tick, noop
 
@@ -27,20 +27,37 @@ class PassThroughConfirmer:
         return candidates
 
 
-_PROMPT = """These {n} frames are from a cricket broadcast, taken 2, 6 and 10 seconds after a moment a detector
-flagged as a possible {kind}. Look for on-screen graphics ("FOUR", "SIX", "WICKET", "DROPPED"), celebrations,
-the ball crossing the rope, broken stumps, or a replay of a chance.
-Which event happened? "excitement" means a big moment without runs or a wicket (dropped catch, review, near miss).
-Answer with JSON only."""
+_LOOK = """These {n} frames are from a cricket broadcast, taken 2, 6 and 10 seconds after a moment. Look for
+on-screen graphics ("FOUR", "SIX", "WICKET", "DROPPED"), celebrations, the ball crossing the rope, broken stumps,
+or a replay of a chance."""
 
-_SCHEMA: dict[str, Any] = {
+_CLASSIFY = (
+    _LOOK
+    + """
+A detector flagged a possible {kind}. Which event happened? "excitement" means a big moment without runs or a
+wicket (dropped catch, review, near miss). Keep the reason to one short sentence. Answer with JSON only."""
+)
+
+_VERIFY = (
+    _LOOK
+    + """
+Do these frames show a {kind}? Keep the reason to one short sentence. Answer with JSON only."""
+)
+
+_REASON: dict[str, Any] = {"type": "string", "maxLength": 160}
+_CLASSIFY_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "event": {"type": "string", "enum": ["four", "six", "wicket", "milestone", "excitement", "none"]},
         "confidence": {"type": "number"},
-        "reason": {"type": "string"},
+        "reason": _REASON,
     },
     "required": ["event", "confidence", "reason"],
+}
+_VERIFY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"shows": {"type": "boolean"}, "confidence": {"type": "number"}, "reason": _REASON},
+    "required": ["shows", "confidence", "reason"],
 }
 
 
@@ -52,10 +69,13 @@ class Answer:
 
 
 class OllamaConfirmer:
-    """Asks a local VLM (qwen3-vl via Ollama) to confirm, relabel or reject candidates from frames after them.
+    """Asks a local VLM (qwen3-vl via Ollama) to confirm or reject candidates from frames after them.
 
-    - Scoreboard-backed candidates already know their type: the VLM may confirm them but not relabel them, and
-      a "no" only marks them unconfirmed; the runner decides whether that vetoes them.
+    - Scoreboard-backed candidates already know their type, so the VLM gets a yes/no question ("do these frames
+      show a four?"); asked to pick from a list, a 4B model calls nearly everything "excitement". A "no" only
+      marks them unconfirmed; the runner decides whether that vetoes them.
+    - Candidates without a score change are classified, but never relabelled: the scoreboard did not move, so a
+      "wicket" answer on a dropped catch confirms a big moment, not a wicket.
     - Candidates with `alternatives` (a score revealed after a replay) are asked about every option; the time
       whose frames the VLM agrees with wins.
     - `scope="uncertain"` only spends VLM calls where they can change the outcome: no scoreboard support,
@@ -89,18 +109,20 @@ class OllamaConfirmer:
             return True
         return not c.signals.get("scoreboard") or bool(c.alternatives) or c.confidence < self._uncertain_below
 
-    def ask(self, video: Path, t: float, kind: str) -> Answer:
+    def ask(self, video: Path, t: float, kind: str, verify: bool = False) -> Answer:
+        """Classify the moment, or with `verify` ask whether it shows `kind` (label `kind` for yes, "none" for no)."""
         offsets = [2.0 + 4.0 * i for i in range(self._frames)]
         images = [base64.b64encode(self._grab(video, t + o)).decode() for o in offsets]
+        prompt, schema = (_VERIFY, _VERIFY_SCHEMA) if verify else (_CLASSIFY, _CLASSIFY_SCHEMA)
         resp = self._client.post(
             "/api/chat",
             json={
                 "model": self._model,
                 "stream": False,
                 "think": False,
-                "format": _SCHEMA,
-                "options": {"temperature": 0},
-                "messages": [{"role": "user", "content": _PROMPT.format(n=len(images), kind=kind), "images": images}],
+                "format": schema,
+                "options": {"temperature": 0, "num_predict": 256},
+                "messages": [{"role": "user", "content": prompt.format(n=len(images), kind=kind), "images": images}],
             },
         )
         resp.raise_for_status()
@@ -110,9 +132,8 @@ class OllamaConfirmer:
         raw = message.get("content") or message.get("thinking") or ""
         try:
             answer = json.loads(raw)
-            return Answer(
-                str(answer.get("event", "none")), float(answer.get("confidence", 0.0)), str(answer.get("reason", ""))
-            )
+            label = (kind if answer["shows"] is True else "none") if verify else str(answer["event"])
+            return Answer(label, float(answer.get("confidence", 0.0)), str(answer.get("reason", "")))
         except (ValueError, KeyError, TypeError, AttributeError):
             self._log.warning("vlm_unparseable", raw=str(raw)[:300])
             return Answer("none", 0.0, f"unparseable answer: {str(raw)[:80]}")
@@ -130,7 +151,7 @@ class OllamaConfirmer:
 
     def _confirm_one(self, video: Path, c: Candidate) -> Candidate:
         backed = bool(c.signals.get("scoreboard"))
-        answers = [(t, self.ask(video, t, c.type.value)) for t in (c.t, *c.alternatives)]
+        answers = [(t, self.ask(video, t, c.type.value, verify=backed)) for t in (c.t, *c.alternatives)]
         verdicts = [(t, a.label, a.confidence) for t, a in answers]
         self._log.info("vlm_verdict", t=c.t, kind=c.type.value, answers=verdicts)
 
@@ -149,11 +170,9 @@ class OllamaConfirmer:
                 }
             )
         t, best = max(good, key=lambda ta: ta[1].confidence)
-        new_type = c.type if backed or best.label not in EventType._value2member_map_ else EventType(best.label)
         return c.model_copy(
             update={
                 "t": t,
-                "type": new_type,
                 "confirmed": True,
                 "signals": {**c.signals, "vlm": round(best.confidence, 3)},
                 "confidence": round(min(1.0, 0.7 * c.confidence + 0.3 * best.confidence + 0.1), 3),

@@ -14,7 +14,7 @@ from app.pipeline.audio import EnergyPeakDetector
 from app.pipeline.fusion import RuleFusion
 from app.pipeline.ocr.engine import OcrEngine, RapidOcrEngine
 from app.pipeline.runner import PipelineRunner
-from app.pipeline.vlm import EventConfirmer, OllamaConfirmer, PassThroughConfirmer
+from app.pipeline.vlm import EventConfirmer, PassThroughConfirmer, VlmConfirmer
 from app.repositories.base import EventRepository, JobRepository
 from app.repositories.memory import InMemoryEventRepository, InMemoryJobRepository
 from app.repositories.postgres import PostgresEventRepository, PostgresJobRepository
@@ -63,13 +63,17 @@ def build_runner(settings: Settings, tracer: trace.Tracer, ocr: OcrEngine | None
         spotter = WhisperKeywordSpotter(cfg.asr_model, lock=lock)
     confirmer: EventConfirmer = PassThroughConfirmer()
     if cfg.vlm_enabled:
-        confirmer = OllamaConfirmer(
-            settings.ollama_url,
+        key = settings.llm_api_key
+        confirmer = VlmConfirmer(
+            settings.llm_base_url,
             cfg.vlm_model,
             cfg.vlm_frames,
             scope=cfg.vlm_scope,
             uncertain_below=cfg.vlm_uncertain_below,
-            lock=lock,
+            api_key=key.get_secret_value() if key else None,
+            reasoning_effort=cfg.vlm_reasoning_effort,
+            # Only a model on this machine needs the shared heavy-job lock; hosted ones do not load the host.
+            lock=lock if cfg.vlm_model.startswith("local-") else None,
         )
     return PipelineRunner(
         cfg,

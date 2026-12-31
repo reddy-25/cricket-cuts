@@ -6,7 +6,7 @@ x-app: &app
   environment:
     CC_DATABASE_URL: postgresql+psycopg://cricket:cricket@postgres:5432/cricket
     CC_REDIS_URL: redis://redis:6379/0
-    CC_OLLAMA_URL: http://host.docker.internal:11434
+    CC_LLM_BASE_URL: http://host.docker.internal:8090/v1
     CC_DATA_DIR: /data
     # Used only with CC_STORAGE=s3 and the `s3` profile (COMPOSE_PROFILES=s3 docker compose up -d).
     CC_S3_ENDPOINT: http://minio:9000

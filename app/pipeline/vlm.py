@@ -1,5 +1,7 @@
 import base64
 import json
+import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,8 +71,10 @@ class Answer:
     reason: str = ""
 
 
-class OllamaConfirmer:
-    """Asks a local VLM (qwen3-vl via Ollama) to confirm or reject candidates from frames after them.
+class VlmConfirmer:
+    """Asks a vision-language model behind an OpenAI-compatible endpoint (the shared LiteLLM gateway) to confirm or
+    reject candidates from frames after them. The model is picked by gateway name (`local-qwen3-vl-4b`,
+    `gemini-flash`, ...), so no provider is baked in.
 
     - Scoreboard-backed candidates already know their type, so the VLM gets a yes/no question ("do these frames
       show a four?"); asked to pick from a list, a 4B model calls nearly everything "excitement". A "no" only
@@ -81,7 +85,10 @@ class OllamaConfirmer:
       whose frames the VLM agrees with wins.
     - `scope="uncertain"` only spends VLM calls where they can change the outcome: no scoreboard support,
       alternatives to choose from, or confidence under `uncertain_below`.
+    - 429 and 503 (free-tier limits, a busy local model) are retried, waiting as long as Retry-After says.
     """
+
+    RETRY_STATUS = (429, 503)
 
     def __init__(
         self,
@@ -90,20 +97,31 @@ class OllamaConfirmer:
         frames: int = 3,
         scope: Literal["all", "uncertain"] = "uncertain",
         uncertain_below: float = 0.75,
+        api_key: str | None = None,
+        reasoning_effort: str | None = "none",
+        max_tokens: int = 1024,
+        max_retries: int = 4,
         timeout_s: float = 180.0,
         lock: HeavyLock | None = None,
         grab: FrameGrabber = media.frame_at,
         client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self._client = client or httpx.Client(base_url=base_url, timeout=timeout_s)
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self._client = client or httpx.Client(base_url=base_url, timeout=timeout_s, headers=headers)
         self._model = model
         self._frames = frames
         self._scope = scope
         self._uncertain_below = uncertain_below
+        self._reasoning_effort = reasoning_effort
+        self._max_tokens = max_tokens
+        self._max_retries = max_retries
         self._lock = lock or HeavyLock(None)
         self._grab = grab
+        self._sleep = sleep
         self._log = get_logger(__name__)
         self.calls = 0
+        self.call_seconds = 0.0
 
     def _in_scope(self, c: Candidate) -> bool:
         if self._scope == "all":
@@ -115,29 +133,51 @@ class OllamaConfirmer:
         offsets = [2.0 + 4.0 * i for i in range(self._frames)]
         images = [base64.b64encode(self._grab(video, t + o)).decode() for o in offsets]
         prompt, schema = (_VERIFY, _VERIFY_SCHEMA) if verify else (_CLASSIFY, _CLASSIFY_SCHEMA)
-        resp = self._client.post(
-            "/api/chat",
-            json={
-                "model": self._model,
-                "stream": False,
-                "think": False,
-                "format": schema,
-                "options": {"temperature": 0, "num_predict": 256},
-                "messages": [{"role": "user", "content": prompt.format(n=len(images), kind=kind), "images": images}],
-            },
-        )
-        resp.raise_for_status()
-        self.calls += 1
-        message = resp.json().get("message", {})
-        # With think=false some Ollama builds return qwen3-vl's structured answer in "thinking", not "content".
-        raw = message.get("content") or message.get("thinking") or ""
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt.format(n=len(images), kind=kind)}]
+        content += [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{i}"}} for i in images]
+        body: dict[str, Any] = {
+            "model": self._model,
+            "temperature": 0,
+            "max_tokens": self._max_tokens,
+            "messages": [{"role": "user", "content": content}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "verdict", "schema": schema}},
+        }
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
+        message = self._post(body)["choices"][0]["message"]
+        # qwen3-vl on Ollama returns its structured answer as reasoning ("thinking"), leaving content empty.
+        raw = message.get("content") or message.get("reasoning_content") or ""
         try:
-            answer = json.loads(raw)
+            answer = json.loads(_json_object(raw))
             label = (kind if answer["shows"] is True else "none") if verify else str(answer["event"])
             return Answer(label, float(answer.get("confidence", 0.0)), str(answer.get("reason", "")))
         except (ValueError, KeyError, TypeError, AttributeError):
             self._log.warning("vlm_unparseable", raw=str(raw)[:300])
             return Answer("none", 0.0, f"unparseable answer: {str(raw)[:80]}")
+
+    def _post(self, body: dict[str, Any]) -> dict[str, Any]:
+        for attempt in range(self._max_retries + 1):
+            t0 = time.perf_counter()
+            backoff = 2.0 * 2**attempt
+            try:
+                resp = self._client.post("/chat/completions", json=body)
+            except (httpx.ConnectError, httpx.RemoteProtocolError) as e:  # gateway restarting
+                if attempt == self._max_retries:
+                    raise
+                self._log.warning("vlm_retry", error=type(e).__name__, wait_s=backoff, attempt=attempt + 1)
+                self._sleep(backoff)
+                continue
+            if resp.status_code in self.RETRY_STATUS and attempt < self._max_retries:
+                wait = _retry_after(resp, default=backoff)
+                self._log.warning("vlm_retry", status=resp.status_code, wait_s=wait, attempt=attempt + 1)
+                self._sleep(wait)
+                continue
+            resp.raise_for_status()
+            self.calls += 1
+            self.call_seconds += time.perf_counter() - t0
+            out: dict[str, Any] = resp.json()
+            return out
+        raise AssertionError("unreachable")
 
     def confirm(self, video: Path, candidates: list[Candidate], tick: Tick = noop) -> list[Candidate]:
         todo = [i for i, c in enumerate(candidates) if self._in_scope(c)]
@@ -180,6 +220,19 @@ class OllamaConfirmer:
                 "alternatives": [],
             }
         )
+
+
+def _retry_after(resp: httpx.Response, default: float, cap: float = 120.0) -> float:
+    try:
+        return min(cap, max(0.0, float(resp.headers.get("retry-after", default))))
+    except ValueError:  # an HTTP date: not worth parsing, back off instead
+        return default
+
+
+def _json_object(raw: str) -> str:
+    """Models without schema support may wrap the JSON in a code fence or a sentence; keep the object."""
+    m = re.search(r"\{.*\}", raw, re.DOTALL)
+    return m.group(0) if m else raw
 
 
 def _join(a: str | None, b: str) -> str:

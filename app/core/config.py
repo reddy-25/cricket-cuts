@@ -57,10 +57,19 @@ class PipelineSettings(BaseSettings):
     asr_enabled: bool = False
     asr_model: str = "small.en"
     vlm_enabled: bool = False
-    vlm_model: str = "qwen3-vl:4b"
+    # Any vision model the LLM gateway serves: local-qwen3-vl-4b (Ollama), gemini-flash, gemini-pro.
+    vlm_model: str = "local-qwen3-vl-4b"
+    # Sent as `reasoning_effort`; empty = not sent. "none" turns qwen3-vl's thinking off; Gemini Flash rejects
+    # "none" and needs "low" (or empty).
+    vlm_reasoning_effort: str | None = "none"
     vlm_frames: int = 3
     vlm_scope: Literal["all", "uncertain"] = "uncertain"
     vlm_uncertain_below: float = 0.75
+
+    @field_validator("vlm_reasoning_effort", mode="before")
+    @classmethod
+    def _empty_is_none(cls, v: object) -> object:
+        return None if v == "" else v
 
 
 class Settings(BaseSettings):
@@ -89,7 +98,9 @@ class Settings(BaseSettings):
     s3_access_key: str | None = None
     s3_secret_key: SecretStr | None = None
 
-    ollama_url: str = "http://localhost:11434"
+    # OpenAI-compatible LLM gateway (LiteLLM) for every model call; the key comes from the environment only.
+    llm_base_url: str = "http://localhost:8090/v1"
+    llm_api_key: SecretStr | None = None
     # Machine-wide lock shared with other heavy jobs on this host (Whisper, VLM batches). Empty = no lock.
     heavy_lock_dir: Path | None = None
     stale_job_after_s: int = 1800  # the reaper requeues RUNNING jobs whose row has not moved for this long
@@ -98,7 +109,9 @@ class Settings(BaseSettings):
 
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
 
-    @field_validator("heavy_lock_dir", "otel_endpoint", "s3_endpoint", "s3_public_endpoint", mode="before")
+    @field_validator(
+        "heavy_lock_dir", "otel_endpoint", "s3_endpoint", "s3_public_endpoint", "llm_api_key", mode="before"
+    )
     @classmethod
     def _empty_is_none(cls, v: object) -> object:
         return None if v == "" else v

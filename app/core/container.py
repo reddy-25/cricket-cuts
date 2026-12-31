@@ -23,7 +23,7 @@ from app.services.jobs import JobService
 from app.services.progress import InMemoryProgressBus, ProgressBus, RedisProgressBus
 from app.services.queue import InlineJobQueue, JobQueue, RqJobQueue
 from app.services.reaper import StaleJobReaper
-from app.services.storage import LocalStorage
+from app.services.storage import LocalStorage, S3Storage, Storage
 
 
 @dataclass
@@ -32,7 +32,7 @@ class Container:
     tracer: trace.Tracer
     jobs_repo: JobRepository
     events_repo: EventRepository
-    storage: LocalStorage
+    storage: Storage
     bus: ProgressBus
     queue: JobQueue
     job_service: JobService
@@ -72,14 +72,44 @@ def build_runner(settings: Settings, tracer: trace.Tracer, ocr: OcrEngine | None
             lock=lock,
         )
     return PipelineRunner(
-        cfg, EnergyPeakDetector(cfg), ocr or RapidOcrEngine(), spotter, RuleFusion(cfg), confirmer, tracer
+        cfg,
+        EnergyPeakDetector(cfg),
+        ocr or RapidOcrEngine(),
+        spotter,
+        RuleFusion(cfg),
+        confirmer,
+        tracer,
+        ocr_factory=RapidOcrEngine,
+    )
+
+
+def build_storage(settings: Settings) -> Storage:
+    if settings.storage == "local":
+        return LocalStorage(settings.data_dir)
+    import boto3
+
+    def client(endpoint: str | None) -> object:
+        secret = settings.s3_secret_key.get_secret_value() if settings.s3_secret_key else None
+        return boto3.client(
+            "s3",
+            endpoint_url=endpoint,
+            region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=secret,
+        )
+
+    return S3Storage(
+        client(settings.s3_endpoint),
+        client(settings.s3_public_endpoint or settings.s3_endpoint),
+        settings.s3_bucket,
+        settings.data_dir,
     )
 
 
 def build_container(settings: Settings, local: bool = False) -> Container:
     """`local=True` wires in-memory repositories and an inline queue: no Postgres or Redis needed (CLI, tests)."""
     tracer = configure_tracing(settings.service_name, settings.otel_endpoint)
-    storage = LocalStorage(settings.data_dir)
+    storage = build_storage(settings)
     jobs_repo: JobRepository
     events_repo: EventRepository
     bus: ProgressBus

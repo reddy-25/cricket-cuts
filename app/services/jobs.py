@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
 
 from app.core.logging import get_logger
@@ -9,7 +9,7 @@ from app.models.job import Job, JobStatus, ProgressEvent
 from app.repositories.base import EventRepository, JobRepository
 from app.services.progress import ProgressBus
 from app.services.queue import JobQueue
-from app.services.storage import LocalStorage
+from app.services.storage import Artifact, Storage
 
 
 class JobService:
@@ -20,7 +20,7 @@ class JobService:
         jobs: JobRepository,
         events: EventRepository,
         queue: JobQueue,
-        storage: LocalStorage,
+        storage: Storage,
         bus: ProgressBus,
         max_upload_bytes: int,
     ) -> None:
@@ -40,13 +40,13 @@ class JobService:
         path, sha = self._storage.import_file(src)
         return self._create(path, sha, src.name)
 
-    def _create(self, path: Path, sha: str, filename: str) -> Job:
+    def _create(self, path: str, sha: str, filename: str) -> Job:
         now = datetime.now(UTC)
         job = self._jobs.add(
             Job(
                 id=uuid4(),
                 status=JobStatus.QUEUED,
-                input_path=str(path),
+                input_path=path,
                 input_sha256=sha,
                 original_filename=filename,
                 created_at=now,
@@ -62,6 +62,11 @@ class JobService:
 
     def recent(self, limit: int = 50) -> list[Job]:
         return self._jobs.recent(limit)
+
+    def artifact(self, job_id: UUID, kind: Literal["highlights", "chapters"]) -> Artifact | None:
+        job = self._jobs.get(job_id)
+        ref = job.highlights_path if kind == "highlights" else job.chapters_path
+        return self._storage.locate(ref) if ref else None
 
     def events(self, job_id: UUID, event_type: EventType | None = None) -> list[Chapter]:
         self._jobs.get(job_id)

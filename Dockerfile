@@ -12,7 +12,7 @@ COPY pyproject.toml ./
 COPY app ./app
 # RapidOCR depends on the GUI build of OpenCV, which needs libGL; swap in the headless wheel instead.
 # The pip cache mount keeps downloaded wheels across rebuilds without baking them into the image.
-RUN --mount=type=cache,target=/root/.cache/pip pip install . \
+RUN --mount=type=cache,target=/root/.cache/pip pip install ".[s3]" \
  && pip uninstall -y opencv-python \
  && pip install "opencv-python-headless>=4.8" \
  && python -c "import cv2, rapidocr_onnxruntime" \

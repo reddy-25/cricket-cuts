@@ -1,5 +1,4 @@
 from contextlib import suppress
-from pathlib import Path
 from uuid import UUID
 
 from opentelemetry import trace
@@ -10,7 +9,7 @@ from app.models.job import Job, JobStatus, ProgressEvent, Stage
 from app.pipeline.runner import Pipeline, PipelineResult
 from app.repositories.base import EventRepository, JobRepository
 from app.services.progress import ProgressBus
-from app.services.storage import LocalStorage
+from app.services.storage import Storage
 
 
 class JobCancelledError(CricketCutsError):
@@ -25,7 +24,7 @@ class HighlightService:
         jobs: JobRepository,
         events: EventRepository,
         runner: Pipeline,
-        storage: LocalStorage,
+        storage: Storage,
         bus: ProgressBus,
         tracer: trace.Tracer,
     ) -> None:
@@ -69,7 +68,7 @@ class HighlightService:
             span.set_attribute("job.attempt", job.attempts)
             try:
                 result = self._runner.run(
-                    Path(job.input_path),
+                    self._storage.local_input(job.input_path),
                     self._storage.work_dir(job.input_sha256),
                     job.input_sha256,
                     on_progress=on_progress,
@@ -102,8 +101,8 @@ class HighlightService:
                     job_id,
                     JobStatus.SUCCEEDED,
                     progress=1.0,
-                    highlights_path=str(highlights) if highlights else None,
-                    chapters_path=str(chapters),
+                    highlights_path=highlights,
+                    chapters_path=chapters,
                 )
             except InvalidTransitionError:
                 log.info("job_cancelled_at_finish")

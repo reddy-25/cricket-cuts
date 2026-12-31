@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,11 @@ class PipelineSettings(BaseSettings):
     ocr_debounce_samples: int = 2
     ocr_max_run_jump: int = 8
     score_format: Literal["runs_wickets", "wickets_runs"] = "runs_wickets"
+    ocr_batters: bool = True  # also read the batting strip, for batter fifties and hundreds
+
+    # Time-sharded OCR. Results are identical for any shard size, so neither is part of a cache key.
+    shard_s: float = 1800.0
+    shard_workers: int = 1  # >1 runs shards in parallel processes (one OCR model each, ~150 MB)
 
     # The scoreboard usually updates a few seconds after the ball; audio peaks lead it.
     fusion_audio_lead_s: float = 25.0
@@ -37,6 +42,11 @@ class PipelineSettings(BaseSettings):
     cut_post_s: float = 6.0
     cut_max_backoff_s: float = 15.0
     cut_scene_threshold: float = 10.0
+    cut_skip_replays: bool = True
+    cut_replay_search_s: float = 20.0  # a replay starts within this long after its event
+    cut_replay_max_s: float = 40.0
+    cut_replay_hash_distance: int = 8  # of 64 bits
+    cut_replay_min_match: float = 0.5  # share of replay frames that must repeat the event's frames
 
     # What goes into the reel (decided on the user's behalf, see docs/PROGRESS.md):
     # low-confidence moments (drops, reviews: no scoreboard change) only when the VLM confirms them.
@@ -69,6 +79,16 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     max_upload_mb: int = 8192
 
+    # Object storage: "local" keeps everything on the data volume; "s3" puts uploads and outputs in a bucket
+    # (MinIO in compose) and uses data_dir only as a per-host cache.
+    storage: Literal["local", "s3"] = "local"
+    s3_endpoint: str | None = None  # e.g. http://minio:9000; None = AWS
+    s3_public_endpoint: str | None = None  # what browsers can reach, for presigned URLs (http://localhost:8390)
+    s3_bucket: str = "cricket-cuts"
+    s3_region: str = "us-east-1"
+    s3_access_key: str | None = None
+    s3_secret_key: SecretStr | None = None
+
     ollama_url: str = "http://localhost:11434"
     # Machine-wide lock shared with other heavy jobs on this host (Whisper, VLM batches). Empty = no lock.
     heavy_lock_dir: Path | None = None
@@ -78,7 +98,7 @@ class Settings(BaseSettings):
 
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
 
-    @field_validator("heavy_lock_dir", "otel_endpoint", mode="before")
+    @field_validator("heavy_lock_dir", "otel_endpoint", "s3_endpoint", "s3_public_endpoint", mode="before")
     @classmethod
     def _empty_is_none(cls, v: object) -> object:
         return None if v == "" else v

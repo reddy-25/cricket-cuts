@@ -178,12 +178,16 @@ pairs to event types. Bare "out" is not a keyword (commentary says "out of the g
 ### 3.6 VLM confirmation [M2]
 `EventConfirmer.confirm(video, candidates) -> candidates` (a batch, so one heavy-job lock covers it).
 `OllamaConfirmer` sends 3 JPEG frames at `t+2, t+6, t+10 s` (celebrations, graphics, replays) to `qwen3-vl:4b`
-with `think: false`, temperature 0 and a JSON-schema `format` (`event` ∈ four, six, wicket, milestone,
-excitement, none; `confidence`; `reason`).
-- A scoreboard-backed candidate can be confirmed but not relabelled (a scoreboard delta beats a 4B VLM); a "no"
-  marks it `confirmed=false` and halves its confidence, and `CC_PIPELINE_REEL_VLM_VETO_SCOREBOARD` (default off)
-  decides whether that removes it from the reel.
-- An audio-only candidate takes the VLM's label, or is rejected on "none".
+with `think: false`, temperature 0 and a JSON-schema `format` (reason capped at 160 characters so the answer
+is never cut off). The installed Ollama returns the structured answer in `message.thinking` when thinking is off,
+so the parser reads `thinking` when `content` is empty.
+- A scoreboard-backed candidate gets a yes/no question ("do these frames show a four? any one clear sign is
+  enough"): asked to pick from a list, qwen3-vl:4b called most banners "excitement". It is never relabelled (a
+  scoreboard delta beats a 4B VLM); a "no" marks it `confirmed=false` and halves its confidence, and
+  `CC_PIPELINE_REEL_VLM_VETO_SCOREBOARD` (default off) decides whether that removes it from the reel.
+- A candidate without a score change is classified (four, six, wicket, milestone, excitement, none). Any answer
+  but "none" confirms it, but it keeps its type: the VLM once called a dropped catch a "wicket", which the
+  unchanged scoreboard contradicts.
 - A candidate with `alternatives` is asked about every option; the time whose frames agree wins.
 - `CC_PIPELINE_VLM_SCOPE=uncertain` (default) asks only where the answer can change the outcome: no scoreboard
   support, alternatives, or confidence < 0.75. `all` checks everything (used for the M2 measurements).

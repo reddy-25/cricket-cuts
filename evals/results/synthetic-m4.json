@@ -1,0 +1,1871 @@
+{
+  "machine": "MacBook Pro M3 Pro 18 GB; OCR/Whisper CPU, qwen3-vl:4b via Ollama (Metal); shared machine",
+  "notes": {
+    "off": "commit a21d802 (M4 code), ASR and VLM off",
+    "asr+vlm(uncertain)": "commit 7ee3eb4: yes/no verify for scoreboard-backed events, no relabel without a score change",
+    "asr+vlm(all)": "commit after 7ee3eb4 with the 'any one clear sign is enough' verify prompt (PIPELINE_VERSION 3)",
+    "vlm_run_with_parse_bug": "commit a21d802 runs, kept for the record: VLM relabelled the dropped catch as a wicket (FP) and truncated JSON",
+    "sharding": "30-min synthetic match (no commentary), shard_s=300, workers 1/2/4",
+    "asr+vlm(all, strict verify prompt @7ee3eb4)": "verify prompt without 'one sign is enough': backed fours/sixes rejected ('FOUR shown but ball has not crossed the rope'); no veto by default so P/R unaffected"
+  },
+  "presets": [
+    {
+      "preset": "default",
+      "config": "off",
+      "wall_s": 2.43,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "replays_skipped": [],
+      "vlm_calls": 0,
+      "chapters": [
+        [
+          "four",
+          40.85,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "hard",
+      "config": "off",
+      "wall_s": 2.26,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.833,
+        "recall": 0.833,
+        "f1": 0.833
+      },
+      "per_type": {
+        "four": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.64,
+      "optional_found": 0,
+      "reel_s": 63.4,
+      "replays_skipped": [],
+      "vlm_calls": 0,
+      "chapters": [
+        [
+          "four",
+          40.0,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.8,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          145.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "broadcast",
+      "config": "off",
+      "wall_s": 2.91,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.86,
+      "optional_found": 0,
+      "reel_s": 58.7,
+      "replays_skipped": [
+        [
+          104.0,
+          114.0
+        ],
+        [
+          164.0,
+          171.0
+        ]
+      ],
+      "vlm_calls": 0,
+      "chapters": [
+        [
+          "four",
+          40.9,
+          "39/1 -> 43/1"
+        ],
+        [
+          "milestone",
+          40.9,
+          "GILL 50"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "default",
+      "config": "asr+vlm(uncertain)",
+      "wall_s": 29.78,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 1,
+      "reel_s": 77.25,
+      "replays_skipped": [],
+      "vlm_calls": 1,
+      "chapters": [
+        [
+          "four",
+          40.85,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "default",
+      "config": "asr+vlm(all, strict verify prompt @7ee3eb4)",
+      "wall_s": 75.59,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 1,
+      "reel_s": 77.25,
+      "replays_skipped": [],
+      "vlm_calls": 7,
+      "chapters": [
+        [
+          "four",
+          40.85,
+          "39/1 -> 43/1; vlm: none (The frames display 'FOUR' but the ball has not crossed the rope, and the stumps )"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2; vlm: none (The frames display 'FOUR' but the ball has not crossed the rope, and the stumps )"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "hard",
+      "config": "asr+vlm(uncertain)",
+      "wall_s": 43.13,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 1,
+      "reel_s": 76.4,
+      "replays_skipped": [],
+      "vlm_calls": 3,
+      "chapters": [
+        [
+          "four",
+          40.0,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.8,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          131.0,
+          "52/2 -> 56/2; vlm: none (No 'FOUR' graphic or related elements visible; only 'FOUR' text in first two fra)"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "hard",
+      "config": "asr+vlm(all, strict verify prompt @7ee3eb4)",
+      "wall_s": 54.21,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 1,
+      "reel_s": 76.4,
+      "replays_skipped": [],
+      "vlm_calls": 8,
+      "chapters": [
+        [
+          "four",
+          40.0,
+          "39/1 -> 43/1; vlm: none (The frames display 'FOUR' but the ball has not crossed the rope, and the stumps )"
+        ],
+        [
+          "wicket",
+          70.8,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          131.0,
+          "52/2 -> 56/2; vlm: none (No 'FOUR' graphic or related elements visible; only 'FOUR' text in first two fra)"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "broadcast",
+      "config": "asr+vlm(uncertain)",
+      "wall_s": 59.24,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.86,
+      "optional_found": 1,
+      "reel_s": 71.7,
+      "replays_skipped": [
+        [
+          104.0,
+          114.0
+        ],
+        [
+          164.0,
+          171.0
+        ]
+      ],
+      "vlm_calls": 5,
+      "chapters": [
+        [
+          "four",
+          40.9,
+          "39/1 -> 43/1"
+        ],
+        [
+          "milestone",
+          40.9,
+          "GILL 50"
+        ],
+        [
+          "wicket",
+          70.9,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2; vlm: none (No 'SIX' graphic or ball crossing the rope is visible in the frames.)"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2; vlm: none (No milestone graphics like 'SIX' or 'WICKET' are visible; only 'SIX' in first fr)"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "broadcast",
+      "config": "asr+vlm(all, strict verify prompt @7ee3eb4)",
+      "wall_s": 70.06,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.86,
+      "optional_found": 1,
+      "reel_s": 71.7,
+      "replays_skipped": [
+        [
+          104.0,
+          114.0
+        ],
+        [
+          164.0,
+          171.0
+        ]
+      ],
+      "vlm_calls": 10,
+      "chapters": [
+        [
+          "four",
+          40.9,
+          "39/1 -> 43/1; vlm: none (The 'FOUR' graphic is present, but the ball has already crossed the rope (as ind)"
+        ],
+        [
+          "milestone",
+          40.9,
+          "GILL 50"
+        ],
+        [
+          "wicket",
+          70.9,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2; vlm: none (No 'SIX' graphic or ball crossing the rope is visible in the frames.)"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2; vlm: none (No milestone graphics like 'SIX' or 'WICKET' are visible; only 'SIX' in first fr)"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2; vlm: none (The frames show 'FOUR' but the ball has not crossed the rope, and there's no ind)"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "default",
+      "config": "asr+vlm(all)",
+      "wall_s": 102.1,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 1,
+      "reel_s": 77.25,
+      "replays_skipped": [],
+      "vlm_calls": 7,
+      "chapters": [
+        [
+          "four",
+          40.85,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "hard",
+      "config": "asr+vlm(all)",
+      "wall_s": 85.26,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.69,
+      "optional_found": 0,
+      "reel_s": 63.4,
+      "replays_skipped": [],
+      "vlm_calls": 7,
+      "chapters": [
+        [
+          "four",
+          40.0,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.8,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "broadcast",
+      "config": "asr+vlm(all)",
+      "wall_s": 116.61,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.86,
+      "optional_found": 1,
+      "reel_s": 71.65,
+      "replays_skipped": [
+        [
+          104.0,
+          114.0
+        ],
+        [
+          164.0,
+          171.0
+        ]
+      ],
+      "vlm_calls": 10,
+      "chapters": [
+        [
+          "four",
+          40.9,
+          "39/1 -> 43/1"
+        ],
+        [
+          "milestone",
+          40.9,
+          "GILL 50"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "excitement",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    }
+  ],
+  "vlm_run_with_parse_bug": [
+    {
+      "preset": "default",
+      "config": "asr+vlm(uncertain)",
+      "wall_s": 30.2,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.667,
+          "recall": 1.0,
+          "f1": 0.8
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 77.25,
+      "replays_skipped": [],
+      "vlm_calls": 1,
+      "chapters": [
+        [
+          "four",
+          40.85,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "wicket",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "default",
+      "config": "asr+vlm(all)",
+      "wall_s": 108.99,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.667,
+          "recall": 1.0,
+          "f1": 0.8
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 77.25,
+      "replays_skipped": [],
+      "vlm_calls": 7,
+      "chapters": [
+        [
+          "four",
+          40.85,
+          "39/1 -> 43/1; vlm: excitement (The frames show a 'FOUR' graphic, which indicates a four runs scored. The 'IND 4)"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2; vlm: none (unparseable answer: {\n  \"event\": \"excitement\",\n  \"confidence\": 0.95,\n  \"reason\":)"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2; vlm: excitement (The frames show a 'SIX' graphic, which indicates a six (boundary) was scored. Ho)"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2; vlm: excitement (The frames show the 'FOUR' graphic appearing at 2 seconds, then the score update)"
+        ],
+        [
+          "wicket",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "hard",
+      "config": "asr+vlm(uncertain)",
+      "wall_s": 42.45,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 0,
+      "reel_s": 63.45,
+      "replays_skipped": [],
+      "vlm_calls": 2,
+      "chapters": [
+        [
+          "four",
+          40.0,
+          "39/1 -> 43/1"
+        ],
+        [
+          "wicket",
+          70.8,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2"
+        ],
+        [
+          "four",
+          131.0,
+          "52/2 -> 56/2; vlm: excitement (The frames show a 'FOUR' graphic, which indicates a boundary hit. The first two )"
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "hard",
+      "config": "asr+vlm(all)",
+      "wall_s": 81.54,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 0,
+      "reel_s": 63.45,
+      "replays_skipped": [],
+      "vlm_calls": 7,
+      "chapters": [
+        [
+          "four",
+          40.0,
+          "39/1 -> 43/1; vlm: excitement (The frames show a 'FOUR' graphic, which indicates a boundary hit. The 'IND 43/1 )"
+        ],
+        [
+          "wicket",
+          70.8,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2; vlm: none (unparseable answer: {\n  \"event\": \"excitement\",\n  \"confidence\": 0.95,\n  \"reason\":)"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2; vlm: excitement (The frames show a 'SIX' graphic, which indicates a six (boundary) was scored. Ho)"
+        ],
+        [
+          "four",
+          131.0,
+          "52/2 -> 56/2; vlm: excitement (The frames show a 'FOUR' graphic, which indicates a boundary hit. The first two )"
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "broadcast",
+      "config": "asr+vlm(uncertain)",
+      "wall_s": 69.55,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.875,
+        "recall": 1.0,
+        "f1": 0.933
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.667,
+          "recall": 1.0,
+          "f1": 0.8
+        }
+      },
+      "mean_abs_offset_s": 0.86,
+      "optional_found": 0,
+      "reel_s": 71.65,
+      "replays_skipped": [
+        [
+          104.0,
+          114.0
+        ],
+        [
+          164.0,
+          171.0
+        ]
+      ],
+      "vlm_calls": 5,
+      "chapters": [
+        [
+          "four",
+          40.9,
+          "39/1 -> 43/1"
+        ],
+        [
+          "milestone",
+          40.9,
+          "GILL 50"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2; vlm: excitement (The first frame shows a 'SIX' graphic, indicating a six was scored. The subseque)"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2; vlm: excitement (The frames show a 'SIX' graphic (first frame), which is a clear milestone event )"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2"
+        ],
+        [
+          "wicket",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    },
+    {
+      "preset": "broadcast",
+      "config": "asr+vlm(all)",
+      "wall_s": 92.77,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.875,
+        "recall": 1.0,
+        "f1": 0.933
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.667,
+          "recall": 1.0,
+          "f1": 0.8
+        }
+      },
+      "mean_abs_offset_s": 0.86,
+      "optional_found": 0,
+      "reel_s": 71.65,
+      "replays_skipped": [
+        [
+          104.0,
+          114.0
+        ],
+        [
+          164.0,
+          171.0
+        ]
+      ],
+      "vlm_calls": 10,
+      "chapters": [
+        [
+          "four",
+          40.9,
+          "39/1 -> 43/1; vlm: excitement (The frames show a 'FOUR' graphic, which indicates a boundary. The player's score)"
+        ],
+        [
+          "milestone",
+          40.9,
+          "GILL 50; vlm: excitement (The frames show a 'FOUR' score being displayed, indicating a boundary hit. The p)"
+        ],
+        [
+          "wicket",
+          70.85,
+          "44/1 -> 44/2"
+        ],
+        [
+          "six",
+          100.75,
+          "44/2 -> 50/2; vlm: excitement (The first frame shows a 'SIX' graphic, indicating a six was scored. The subseque)"
+        ],
+        [
+          "milestone",
+          100.75,
+          "44/2 -> 50/2; vlm: excitement (The frames show a 'SIX' graphic (first frame), which is a clear milestone event )"
+        ],
+        [
+          "four",
+          130.95,
+          "52/2 -> 56/2; vlm: excitement (The frames show a 'FOUR' graphic, which indicates a four was scored. The first t)"
+        ],
+        [
+          "wicket",
+          145.95,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          "56/2 -> 56/3"
+        ]
+      ]
+    }
+  ],
+  "sharding": [
+    {
+      "workers": 1,
+      "shard_s": 300,
+      "wall_s": 10.8,
+      "scoreboard_s": 3.026,
+      "stage_seconds": {
+        "extract": 0.311,
+        "audio": 1.306,
+        "scoreboard": 3.026,
+        "asr": 0.0,
+        "fusion": 0.001,
+        "vlm": 0.0,
+        "cut": 6.035
+      },
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 39,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 18,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.76,
+      "optional_found": 0
+    },
+    {
+      "workers": 2,
+      "shard_s": 300,
+      "wall_s": 11.76,
+      "scoreboard_s": 4.239,
+      "stage_seconds": {
+        "extract": 0.314,
+        "audio": 1.139,
+        "scoreboard": 4.239,
+        "asr": 0.0,
+        "fusion": 0.001,
+        "vlm": 0.001,
+        "cut": 5.957
+      },
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 39,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 18,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.76,
+      "optional_found": 0
+    },
+    {
+      "workers": 4,
+      "shard_s": 300,
+      "wall_s": 11.98,
+      "scoreboard_s": 4.326,
+      "stage_seconds": {
+        "extract": 0.315,
+        "audio": 1.263,
+        "scoreboard": 4.326,
+        "asr": 0.0,
+        "fusion": 0.001,
+        "vlm": 0.0,
+        "cut": 5.988
+      },
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 39,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 18,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.76,
+      "optional_found": 0
+    }
+  ]
+}

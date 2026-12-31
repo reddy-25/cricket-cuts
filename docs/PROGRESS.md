@@ -41,11 +41,9 @@ sharing the machine with other projects (heavy runs held the shared `~/.ai-proje
   confirms no threshold fixes it (all 54 grid points 0.83): it needs a new signal. With ASR the "four" keyword
   picks the right roar (1.00, and 42 of 54 grid points at 1.00).
 - **VLM finding**: in this run qwen3-vl rejected every candidate, including frames with a full-width "FOUR"
-  banner. P/R stayed 1.00 only because a VLM "no" cannot delete a scoreboard-backed event (by design); the
-  dropped catch (VLM-confirmed only) therefore never reached the reel (`optional_found` 0). The frames sent are
-  correct (checked by eye), so the fault is in the request/response handling (JSON-schema `format` with
-  `think: false` is the suspect). A raw-answer log was added; the fix and re-measurement are in the M4 entry if
-  the shared lock allowed it, otherwise listed under "left".
+  banner. P/R stayed 1.00 only because a VLM "no" cannot delete a scoreboard-backed event (by design), and the
+  dropped catch (VLM-confirmed only) never reached the reel (`optional_found` 0). Cause found and fixed in the
+  M4 session (see the VLM entry below): the answers were never parsed.
 - Tuning tool: 54 grid points in 5.6 s from cached stages (20.9 s with ASR, mostly loading the Whisper model).
 
 ### Decisions taken on the user's behalf (all configurable)
@@ -121,7 +119,11 @@ sharing the machine with other projects (heavy runs held the shared `~/.ai-proje
   and `hard`: no replay falsely detected (the `hard` replay contains its own four, so it is never cut).
 - Sharding on the 200 s match (4 shards of 60 s, 2 processes): readings identical to one pass (200/200, batters
   identical too); wall 5.0 s vs 3.7 s, since each process loads its own OCR model. The 30-minute benchmark
-  (1 vs 2 vs 4 workers) is queued behind the shared heavy-job lock; see the next entry for its result.
+  (30-minute match, 300 s shards, scoreboard stage): 3.0 s with 1 worker, 4.2 s with 2, 4.3 s with 4; P/R 1.00 on
+  39 events in every case. OCR only runs when the score crop changes, so on a static synthetic scorebug a
+  30-minute match needs a few hundred OCR calls and per-process model loading outweighs the parallelism. Default
+  stays 1 worker; the shards' real value here is resuming after a crash. Real broadcasts with animated scorebugs
+  make many more OCR calls, so workers may pay off there (unmeasured).
 - S3 end to end against the MinIO container: API and worker with separate caches (two simulated hosts), upload →
   job succeeded → `/highlights` 307 to a presigned MinIO URL → a range request returns 206; the web UI plays the reel
   and lists 7 chapters straight from MinIO (CORS fine).
@@ -139,5 +141,38 @@ sharing the machine with other projects (heavy runs held the shared `~/.ai-proje
   `.env`).
 
 ### Left
-- Fix the VLM request (it rejected every candidate in the M2 run) and re-measure; queued behind the shared lock.
 - Real-match numbers for everything above (needs the match video).
+
+## 2026-12-31: VLM fixed and re-measured
+
+### What was wrong
+1. **Answers never parsed.** With `think: false`, qwen3-vl on the installed Ollama puts the JSON answer in
+   `message.thinking` and leaves `content` empty, so every answer read as "none" (found by calling the API by hand
+   with the same frames). Fix: read `thinking` when `content` is empty (a21d802).
+2. **Once parsed, two model biases showed** (run kept in `synthetic-m4.json` as `vlm_run_with_parse_bug`):
+   asked to pick from a list, qwen3-vl:4b called clear FOUR/SIX banners "excitement"; and it relabelled the dropped
+   catch as a "wicket", a false positive the scoreboard contradicts (default and broadcast P 0.86/0.88). Long
+   reasons were also cut off mid-JSON. Fix (7ee3eb4): scoreboard-backed events get a yes/no question; candidates
+   without a score change are confirmed or rejected but never relabelled; the reason is capped at 160 characters.
+3. **Too strict as a verifier.** The yes/no prompt got answers like "FOUR is shown but the ball has not crossed the
+   rope". Adding "any one clear sign is enough: an on-screen graphic alone counts" fixed it. `PIPELINE_VERSION` went
+   to 3 so cached VLM verdicts from the old prompt are not reused.
+
+### Numbers (synthetic, ASR on; raw: `evals/results/synthetic-m4.json`)
+
+| preset | VLM scope | P / R | dropped catch in reel | VLM calls | wall | reel |
+|---|---|---|---|---|---|---|
+| default | uncertain | 1.00 / 1.00 | yes | 1 | 30 s | 77.3 s |
+| hard | uncertain | 1.00 / 1.00 | yes | 3 | 43 s | 76.4 s |
+| broadcast | uncertain | 1.00 / 1.00 | yes | 5 | 59 s | 71.7 s |
+| default | all | 1.00 / 1.00 | yes | 7 | 102 s | 77.3 s |
+| hard | all | 1.00 / 1.00 | no | 7 | 85 s | 63.4 s |
+| broadcast | all | 1.00 / 1.00 | yes | 10 | 117 s | 71.7 s |
+
+- With the final prompt, every scoreboard-backed four, six, wicket and milestone was confirmed in scope `all`.
+- The dropped catch now reaches the reel (the policy wants VLM confirmation for moments without a score change),
+  which is why reels grew by about 13 s. In `hard` with scope `all` it was not confirmed (different call sequence,
+  temperature 0; a 4B model is not stable across prompts), so it was left out, as the policy intends.
+- About 8 to 10 s per VLM call on this machine (3 frames, 640x360). Scope `uncertain` is 2 to 7 times cheaper and
+  gave the same P/R here.
+- Caveat: the synthetic frames carry large text banners that make the VLM's job easy. Real broadcasts are the test.

@@ -72,18 +72,19 @@ Measured on a MacBook Pro (M3 Pro; OCR and Whisper on CPU, qwen3-vl:4b via Ollam
 640x360 with TTS commentary, OCR every 1 s, ±10 s tolerance. Raw numbers in [evals/results/](evals/results/),
 method and caveats in [docs/PROGRESS.md](docs/PROGRESS.md).
 
-| Fixture | Events | Signals off | + Whisper keywords | Wall time (off / +ASR) |
+| Fixture | Events | Signals off | + Whisper + VLM (`uncertain`) | Wall time (off / on) |
 |---|---|---|---|---|
-| `default`: roars, bat clicks, a dropped-catch roar, a one-frame score misread | 6 | P 1.00 R 1.00 | P 1.00 R 1.00 | 3.1 s / 15.6 s |
-| `hard`: a boundary with no crowd reaction, a 25 s replay hiding the board across a four | 6 | P 0.83 R 0.83 | **P 1.00 R 1.00** | 2.5 s / 15.3 s |
-| `broadcast` (M4): real replays after the six and a wicket, batting strip, a batter fifty | 7 | P 1.00 R 1.00 | pending | 1.2 s |
+| `default`: roars, bat clicks, a dropped-catch roar, a one-frame score misread | 6 | P 1.00 R 1.00 | P 1.00 R 1.00, drop in reel | 2.4 s / 30 s |
+| `hard`: a boundary with no crowd reaction, a 25 s replay hiding the board across a four | 6 | P 0.83 R 0.83 | **P 1.00 R 1.00**, drop in reel | 2.3 s / 43 s |
+| `broadcast`: real replays after the six and a wicket, batting strip, a batter fifty | 7 | P 1.00 R 1.00 | P 1.00 R 1.00, drop in reel | 2.9 s / 59 s |
 
 - `hard`: after the replay the score reappears with two similar roars inside the hidden span; the commentary
   keyword "four" picks the right one. No threshold setting fixes it without that signal (tuning grid: 54/54 at 0.83).
+- The dropped catch has no score change, so it goes into the reel only when the VLM (qwen3-vl:4b) confirms it.
 - `broadcast`: the batter's fifty comes from OCR of the batting strip (`GILL 50`), and both replays are detected
-  and cut, shortening the reel from 64.4 s to 58.7 s with the same P/R.
-- The VLM stage runs (1 to 9 calls per match) but in the first measurement rejected every candidate, so it adds
-  nothing yet; scoreboard-backed events are protected from its veto. See PROGRESS.md.
+  and cut (reel 64.4 s → 58.7 s with the same P/R).
+- Getting the VLM to help took three fixes (unparsed answers, label bias, an over-strict prompt); see
+  [PROGRESS.md](docs/PROGRESS.md). The synthetic banners make its job easy; real footage is the real test.
 
 Synthetic scores say the plumbing works, not that the detector works on broadcasts. The real-match number against
 Cricsheet is one command away and waits for a match video.

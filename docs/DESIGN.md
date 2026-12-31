@@ -1,7 +1,8 @@
 # Cricket Cuts: design
 
 Upload a full cricket match video; get a highlights reel plus a chapter list (wickets, fours, sixes,
-milestones). This document is the agreed design. Milestone 1 builds the slice marked **[M1]**.
+milestones). This document is the agreed design. Milestone tags (**[M1]** to **[M4]**) mark when each part was
+built; `docs/PROGRESS.md` is the dated log with measured numbers and the decisions taken along the way.
 
 ## 1. Goals and non-goals
 
@@ -36,7 +37,10 @@ milestones). This document is the agreed design. Milestone 1 builds the slice ma
 | Postgres | jobs (state machine) and detected events | source of truth; SSE starts from a DB snapshot |
 | Redis | RQ queue, retry scheduler, per-job progress pub/sub | losing a pub/sub message only delays the UI |
 | Worker | runs the pipeline for one job | RQ forks a work-horse per job; memory freed after each match |
-| Storage | `/data` volume: uploads named by content hash, per-input work dirs | `LocalStorage` behind an interface; S3/MinIO later |
+| Storage | uploads named by content hash, per-input work dirs, published outputs | `Storage` interface: `LocalStorage` (shared volume) or `S3Storage` (MinIO/S3, presigned URLs) [M4] |
+| Reaper | requeues RUNNING jobs that stopped moving and that RQ no longer owns | `cricket-cuts reap --loop 60` compose service [M2] |
+| Web UI | upload, live progress, chapter list that seeks the reel | one static page served at `/` [M3] |
+| MCP server | `make_highlights`, `job_status`, `list_events` for assistants | separate process over the HTTP API; stdio or HTTP on 8302 [M3] |
 | Ollama (host) | `qwen3-vl:4b` for candidate confirmation | `localhost:11434` natively, `host.docker.internal` from containers |
 
 ### Why RQ over arq
@@ -61,8 +65,12 @@ worker processes (`docker compose up --scale worker=N`).
   retries remain) or `failed` with the error text.
 - **Hard kills** (OOM, `job_timeout`): no exception handler runs, so the row stays `running`. RQ runs one
   execution per job id, so when an attempt starts and finds `running`, it reclaims the job
-  (`running → queued → running`). Milestone 2 adds a reaper that requeues `running` jobs with a stale
-  `updated_at` for the case where RQ itself loses the job.
+  (`running → queued → running`).
+- **Lost jobs** [M2]: if RQ itself loses a job (Redis flushed, host reboot), the row would stay `running` forever.
+  `StaleJobReaper` requeues `running` rows whose `updated_at` is older than `CC_STALE_JOB_AFTER_S` (30 min) when
+  the queue says the job is neither waiting nor held by a work-horse with a heartbeat in the last 5 minutes.
+  Long stages tick progress every few seconds (OCR per frame, Whisper per segment, VLM per candidate), so a slow
+  stage is never mistaken for a dead one. Requeueing is safe because stages are cached.
 - **Permanent errors** (no video stream, no scoreboard found): `failed` with a typed error (`MediaError`,
   `ScoreboardNotFoundError`); `POST /jobs/{id}/retry` re-queues manually after a config fix.
 - **Cancellation**: `POST /jobs/{id}/cancel` sets `cancelled`; the worker checks at every progress callback
@@ -80,10 +88,15 @@ Bumping `PIPELINE_VERSION` invalidates everything after a detector code change.
 - Workers scale horizontally; each job is independent. On one Mac, one worker per 1.5 GB of RAM.
 - The dominant cost is OCR, which is already cut down by recognition-only on a fixed crop plus skipping
   unchanged crops (section 3.3). Whisper runs only when enabled, and only on VAD-detected speech.
-- Long matches could split into time shards (audio and OCR per 30-minute window, then a merge); the stage cache
-  key would gain a shard range. Not needed until a single job takes too long.
-- Multi-host: swap `LocalStorage` for S3/MinIO and have workers download the input once; Postgres and Redis are
-  already shared. Separate RQ queues (`cpu`, `gpu-vlm`) let VLM confirmation run on a GPU host.
+- **Time shards** [M4]: scoreboard OCR (the dominant cost) runs per window of `CC_PIPELINE_SHARD_S` (30 min) on
+  the sampling grid. Each shard is cached on its own (`shards/scoreboard-<key>-<start>-<end>.json`), so a crash
+  resumes at the last finished shard, and `CC_PIPELINE_SHARD_WORKERS` > 1 runs shards in a spawn-based process
+  pool (one OCR model per process). Change-skipping restarts at each boundary and debouncing runs once on the
+  merged timeline, so sharded readings equal a single pass exactly (tested). Audio stays one pass (numpy, seconds);
+  Whisper is already multi-threaded.
+- **Multi-host** [M4]: with `CC_STORAGE=s3`, uploads and outputs live in a bucket; each worker downloads an input
+  once into its local cache. Postgres and Redis are already shared. Separate RQ queues (`cpu`, `gpu-vlm`) would
+  let VLM confirmation run on a GPU host.
 
 ## 3. Pipeline (low-level)
 
@@ -121,6 +134,12 @@ frame-numbered test video).
   from `9/0` to `245/7`) and rounded to even dimensions.
 - **Read every 1 s** (`ScoreboardReader`): ffmpeg crops the region; if the crop differs by less than 2 grey levels
   from the last OCR'd crop, the previous reading is reused (the scoreboard is static about 95% of the time).
+- **Batting strip** [M4]: the same 8 detections also vote for a line of `NAME 46*` entries off the score line.
+  ffmpeg crops the union of both regions once and each reader takes its sub-crop, so batters cost no extra decode.
+  `parse_batters` reads `name → runs` (a lone `O` is a zero); `BatterTracker` debounces each batter like the
+  team score (2 identical reads, never down, at most 8 runs a step) and emits `BatterMilestone` at 50/100/150/200.
+  A batter's first sighting is a baseline, never a milestone. Strips printed on the score line itself are not
+  handled yet.
 - **Parse** (`parse_score`): normalise OCR digit confusions (O→0, I→1, S→5, ...), match `runs/wkts` or
   `runs-wkts`, plus optional overs `N.b` with b ≤ 5. Wickets-first (Australian) is a per-match setting,
   because `3/45` is ambiguous.
@@ -129,49 +148,81 @@ frame-numbered test video).
   its first sighting. A sustained implausible score (10 reads) is adopted silently as a reset (new innings,
   correction). Output: `ScoreChange(t, before, after)`.
 
-### 3.4 ASR keywords (interface [M1], implementation M2)
+### 3.4 ASR keywords [M2]
 `KeywordSpotter.spot(wav) -> list[KeywordHit]`. `WhisperKeywordSpotter` runs faster-whisper (`small.en`, int8,
-CPU) with word timestamps and VAD, then `spot_keywords` maps words and two-word phrases to event types
-("four", "boundary", "six", "maximum", "bowled", "caught", "lbw", "run out", "fifty", "century", ...). It is off by
-default (`CC_PIPELINE_ASR_ENABLED`) and must hold the shared heavy-job lock on long audio.
+CPU) with word timestamps, VAD, and an initial prompt of cricket vocabulary. It decodes the EXTRACT stage's 16 kHz
+WAV itself (faster-whisper's PyAV decoder breaks with current PyAV). `spot_keywords` maps words and adjacent
+pairs to event types. Bare "out" is not a keyword (commentary says "out of the ground", "spread out"); "is out",
+"he's out", "gone", "bowled", "caught", "lbw" are. Negations are matched first and discarded ("not out",
+"four fielders", "six overs"). "dropped", "put down" and "review" mark EXCITEMENT. Off by default
+(`CC_PIPELINE_ASR_ENABLED`); transcription holds the shared heavy-job lock when `CC_HEAVY_LOCK_DIR` is set.
 
-### 3.5 FUSION v1 [M1] (`Fusion.fuse(changes, peaks, keywords) -> list[Candidate]`)
+### 3.5 FUSION [M1, gap fix M2, batters M4] (`Fusion.fuse(changes, peaks, keywords, gaps, batters)`)
 - **Type from the scoreboard**: +6 → SIX, +4/+5 → FOUR (5 = boundary plus an extra), +1 wicket → WICKET, team
   total crossing a multiple of 50 → MILESTONE. One change can yield several types (a six reaching 50).
 - **Time from the crowd**: the graphics update lags the ball, so look for audio peak onsets in
   `[change − 25 s, change + 5 s]` and choose the one **nearest the typical lag (6 s)**, not the loudest (a
   louder roar 15 s earlier is usually a different moment). With no roar, `t = change − 6 s`.
+- **Gap fix** [M2]: a *gap* is a span of 4 s or more with no readable score (replay, ad break). A change first
+  seen within 3 samples of a gap's end really happened inside the gap, so the expected-lag rule points at the
+  wrong place. Such changes search `[gap start − 11 s, change]`, rank roars by a same-type keyword within 8 s
+  first and loudness second, and keep the next two as `alternatives` for the VLM to break the tie.
+- **Batter milestones** [M4]: a batting-strip milestone within `2 × interval + 1 s` of a score change shares that
+  change's time and becomes a MILESTONE candidate with detail `GILL 50`; one with no matching change is placed one
+  graphics lag before its sighting. Without a strip, a "fifty"/"hundred" keyword on a scoring shot adds a
+  MILESTONE at confidence 0.45 + audio.
 - **Confidence** = 0.6·scoreboard + 0.25·audio + 0.15·keyword (audio = strength / 10, capped at 1).
-- Strong unexplained peaks (≥ 8 MAD) become EXCITEMENT candidates (drops, reviews), or a keyword's type when a
-  keyword is near. Confidence ≤ 0.5, so they stay in the candidates and are excluded from the reel by default.
+- **Unexplained peaks**: ≥ 8 MAD, or ≥ 5 MAD with a keyword spoken within 8 s ("dropped!"), become candidates of
+  the keyword's type or EXCITEMENT. Confidence ≤ 0.5, so they reach the reel only by the reel policy (3.7).
 
-### 3.6 VLM confirmation (interface [M1], implementation M2)
-`EventConfirmer.confirm(video, candidate) -> candidate`. `OllamaConfirmer` sends 3 JPEG frames at
-`t+2, t+6, t+10 s` (celebrations, graphics, replays) to `qwen3-vl:4b` with a JSON-only prompt
-`{event, confidence, reason}`. `none` halves the confidence and marks `confirmed=false` (dropped from the reel);
-a different label relabels the event. Batches hold the shared heavy-job lock. Default: `PassThroughConfirmer`.
+### 3.6 VLM confirmation [M2]
+`EventConfirmer.confirm(video, candidates) -> candidates` (a batch, so one heavy-job lock covers it).
+`OllamaConfirmer` sends 3 JPEG frames at `t+2, t+6, t+10 s` (celebrations, graphics, replays) to `qwen3-vl:4b`
+with `think: false`, temperature 0 and a JSON-schema `format` (`event` ∈ four, six, wicket, milestone,
+excitement, none; `confidence`; `reason`).
+- A scoreboard-backed candidate can be confirmed but not relabelled (a scoreboard delta beats a 4B VLM); a "no"
+  marks it `confirmed=false` and halves its confidence, and `CC_PIPELINE_REEL_VLM_VETO_SCOREBOARD` (default off)
+  decides whether that removes it from the reel.
+- An audio-only candidate takes the VLM's label, or is rejected on "none".
+- A candidate with `alternatives` is asked about every option; the time whose frames agree wins.
+- `CC_PIPELINE_VLM_SCOPE=uncertain` (default) asks only where the answer can change the outcome: no scoreboard
+  support, alternatives, or confidence < 0.75. `all` checks everything (used for the M2 measurements).
 
-### 3.7 CUT [M1]
+### 3.7 CUT [M1, reel policy M2, replays M4]
+- **Reel policy** (`reel_keeps`): scoreboard-backed events always go in (unless the VLM veto is on); others need
+  confidence ≥ 0.5, or, with `CC_PIPELINE_REEL_LOW_CONFIDENCE=vlm_confirmed` (default), a VLM confirmation.
 - Shot boundaries from ffmpeg `scdet` on a 160 px stream (one pass, about 900x real time on the fixture).
 - A clip starts at the **last shot change in `[t − 15 s, t − 2 s]`** (broadcasts cut to the wide bowling
   shot before each delivery), otherwise at `t − 8 s`, and ends at `t + 6 s`. Overlapping clips merge.
+- **Replays** [M4]: for each scoreboard gap (2 to 40 s) starting within 20 s after a kept event, the gap's frames
+  (1 fps) are compared with the event's window (`t − 10 s` to the gap, 2 fps) by 64-bit dHash of the frame centre
+  (edges hold scorebugs and logos). If half or more are within 8 bits, the gap is a replay and is cut out of any
+  clip that does not contain an event. Replays from a new camera angle are missed and stay in.
+- **Length cap**: `CC_PIPELINE_REEL_MAX_S` (600 s). Over it, whole clips are dropped by priority (wicket, six,
+  milestone, four, excitement; then confidence) until it fits; dropped events stay in the chapters with
+  `reel_t = null`.
 - Each clip is re-encoded (`libx264 veryfast`, AAC 44.1 kHz stereo) for frame-accurate starts and identical
   codec parameters, then joined with the concat demuxer using `-c copy` and `+faststart`.
-- `chapters.json`: `{source, duration_s, reel_duration_s, chapters: [{type, t, reel_t, confidence, signals, detail}]}`.
+- `chapters.json`: `{source, duration_s, reel_duration_s, replays_skipped, chapters: [{type, t, reel_t,
+  confidence, signals, detail}]}`.
 
 ## 4. Code layout
 
 ```
 app/
-  core/          config (pydantic-settings), logging (structlog JSON), telemetry (OTel), container (DI), errors
-  models/        Pydantic: Job, JobStatus, Stage, state machine; AudioPeak, ScoreChange, Candidate, Chapter
+  core/          config (pydantic-settings), logging (structlog JSON), telemetry (OTel), container (DI), errors,
+                 heavylock (machine-wide mkdir lock)
+  models/        Pydantic: Job, JobStatus, Stage, state machine; AudioPeak, ScoreChange, Candidate, Chapter, ...
   repositories/  Protocols + Postgres (SQLAlchemy Core) + in-memory; tables.py mirrors the Alembic migration
-  services/      JobService (API use cases), HighlightService (worker use case), storage, queue, progress bus
-  pipeline/      media (ffmpeg), audio, ocr/{engine,parser,debounce,scoreboard}, asr, vlm, fusion, cutter, runner
+  services/      JobService (API), HighlightService (worker), StaleJobReaper, storage (local, S3), queue, progress
+  pipeline/      media (ffmpeg), audio, ocr/{engine,parser,debounce,scoreboard,batters,shards}, asr, vlm, fusion,
+                 replays, cutter, ticks, runner
   workers/       RQ worker entry and task
-  controllers/   FastAPI routers: health, jobs
-  evals/         matcher, cricsheet loader and alignment, synthetic eval glue
-  fixtures/      synthetic match generator
+  controllers/   FastAPI routers: health, jobs, web (the UI page)
+  web/           index.html: the single-page UI
+  mcp/           MCP server and its HTTP client
+  evals/         matcher, cricsheet (+ fetch by id), real_match report, tuning grid search, synthetic glue
+  fixtures/      synthetic match generator, local TTS
 ```
 
 ## 5. Data model
@@ -208,18 +259,23 @@ succeeded and cancelled are terminal. Postgres enforces it in one statement:
 
 | Method | Path | |
 |---|---|---|
+| GET | `/` | web UI [M3] |
 | GET | `/health` | 200 `{status, postgres}` or 503 |
 | POST | `/jobs` | multipart `file` → 202 Job |
 | GET | `/jobs` | recent jobs |
 | GET | `/jobs/{id}` | Job (status, stage, progress, attempts, error) |
 | GET | `/jobs/{id}/progress` | SSE `progress` events: snapshot, then live until terminal |
 | GET | `/jobs/{id}/events?type=wicket` | detected chapters (also backs the MCP tool "list wickets") |
-| GET | `/jobs/{id}/chapters` | chapters.json |
-| GET | `/jobs/{id}/highlights` | highlights.mp4 |
+| GET | `/jobs/{id}/chapters` | chapters.json (307 to a presigned URL with S3 storage) |
+| GET | `/jobs/{id}/highlights` | highlights.mp4, with byte ranges (307 to a presigned URL with S3 storage) |
 | POST | `/jobs/{id}/cancel` | 409 if terminal |
 | POST | `/jobs/{id}/retry` | failed → queued |
 
 Errors are `{error, detail}` JSON: 404 not found, 409 invalid transition, 413 upload too large, 422 no scoreboard.
+
+**MCP** [M3] (`cricket-cuts-mcp`, stdio or `--transport http` on 127.0.0.1:8302): `make_highlights(path, wait_s)`
+uploads a local file and returns the job (plus the reel URL and chapter count when finished), `job_status(job_id)`,
+`list_events(job_id, type)` returns `{count, events}`. The server only talks to the HTTP API (`CC_MCP_API_URL`).
 
 ## 8. Observability
 structlog JSON logs carrying `job_id` and `attempt`; an OpenTelemetry span `job.process` with a child
@@ -236,27 +292,42 @@ structlog JSON logs carrying `job_id` and `attempt`; an OpenTelemetry span `job.
   changes before each delivery, crowd murmur, bat clicks, roars after boundaries and wickets, a dropped-catch roar
   with no score change, and a 0.9 s misread-looking score glitch. A `hard` preset adds a boundary with no crowd
   reaction and a 25 s replay hiding the scoreboard across a boundary's update.
-- **Real matches** (M2): ground truth from **Cricsheet** ball-by-ball JSON (cricsheet.org, **ODC-BY 1.0**:
+- **Optional truth** [M2]: a roar with no scoreboard change (the dropped catch) is an `optional` truth event:
+  finding it is neither a TP nor an FP, missing it is not an FN. Whether it belongs in a reel is a product choice
+  (the reel policy), not detector accuracy. The report counts `optional_found`.
+- **Real matches** (tooling M2, first run waits for a video): ground truth from **Cricsheet** ball-by-ball JSON (cricsheet.org, **ODC-BY 1.0**:
   free to use with attribution; files are downloaded locally, not committed). `parse_match` yields every ball's
   post-ball total, boundary (excluding `non_boundary`), wickets (excluding retired) and milestones (batter
   50/100/150/200 and team multiples of 50). `align_to_video` maps each event ball to video time by looking up its
   post-ball `runs/wickets` in the debounced OCR timeline, minus the graphics lag. Balls never seen on screen are
   dropped, and the coverage is reported. No hand-labelling of whole matches; spot-check about 20 aligned events
   per match by hand to validate the alignment itself.
+- **Both innings** [M2]: scores repeat across innings (both pass 4/0), so the OCR timeline is split where the total
+  goes backwards and each innings is pinned, in order, to the segment holding most of its scores; matching is
+  monotonic in time inside a segment.
+- **One command** [M2]: `cricket-cuts eval-match match.mp4 --cricsheet <id>` fetches the match (Cricsheet only
+  publishes bulk zips: the smallest likely zips are tried first and cached under `data/cricsheet/`), runs the
+  pipeline, and writes `evals/results/real-<id>.{json,md}`: per-type P/R/F1, OCR coverage per innings, aligned
+  vs total Cricsheet events, and 20 spot-check rows with video timestamps to tick by hand. EXCITEMENT predictions
+  are counted but not scored (Cricsheet has no such event).
+- **Threshold tuning** [M2]: `cricket-cuts tune match.mp4 --cricsheet <id> --grid audio_threshold_mad=3,4,5 ...`
+  reuses the cached OCR/ASR and re-runs only audio peaks (when an `audio_*` value changes), fusion and the reel
+  rule per grid point; hundreds of combinations take seconds. Output: rows sorted by F1, then timing error.
 - **Known coupling**: alignment uses the same OCR as the detector, so OCR misses can hide from recall. Report
   OCR coverage (the share of Cricsheet balls whose score was seen) separately, and hand-label one session per
   match as an independent check.
-- **Known gap**: v1 milestones are team totals; batter milestones need batting-card OCR or the ASR keywords (M2).
+- **Batter milestones** [M4] come from the batting strip, with commentary keywords as a fallback (3.3, 3.5).
 
 ## 10. Milestones
 
-1. **M1 (this)**: design; synthetic fixtures; extract, audio peaks, scoreboard locate/OCR/parse/debounce,
+1. **M1** (done 2026-12-30): design; synthetic fixtures; extract, audio peaks, scoreboard locate/OCR/parse/debounce,
    fusion v1, cut and chapters; CLI and API with RQ workers on Postgres/Redis; eval matcher, Cricsheet loader and
    alignment; CI.
-2. **M2**: faster-whisper keyword spotter on; Ollama VLM confirmation; first real match evaluated against
-   Cricsheet; the fusion fix for scoreboard gaps (prefer roars inside the hidden span, VLM tie-break); stale-job
-   reaper; tune thresholds on real audio.
-3. **M3**: simple web UI (upload, live progress via SSE, chapter list that seeks the reel); MCP server with
+2. **M2** (2026-12-31): faster-whisper keyword spotter on; Ollama VLM confirmation; the fusion fix for scoreboard
+   gaps (roars inside the hidden span, keyword then loudness, VLM tie-break); stale-job reaper; threshold-tuning
+   tool; one-command real-match eval. **Blocked on the user**: first real match evaluated against Cricsheet, and
+   tuning thresholds on real audio (needs a match video).
+3. **M3** (2026-12-31): web UI (upload, live progress via SSE, chapter list that seeks the reel); MCP server with
    `make_highlights(path)`, `list_events(job_id, type)`, `job_status(job_id)`.
-4. **M4**: batter milestones, replay detection (skip duplicate replays in the reel), time-sharded processing,
-   S3 storage.
+4. **M4** (2026-12-31): batter milestones (batting-strip OCR, keyword fallback), replay detection (skip replays of
+   kept events), time-sharded OCR, S3 storage (MinIO profile on 8390/8391).

@@ -1,0 +1,143 @@
+# Progress log
+
+Dated notes per milestone: what was built, measured numbers, decisions taken on the user's behalf, and what is
+left. Hardware for every number: MacBook Pro M3 Pro (18 GB), CPU for OCR and Whisper, Ollama on Metal for the VLM,
+sharing the machine with other projects (heavy runs held the shared `~/.ai-projects-heavy.lock`).
+
+## 2026-12-31: M2 (ASR, VLM, gap fix, reaper, tuning, real-match eval tooling)
+
+### Built
+- **Richer fixtures**: spoken commentary via local TTS (macOS `say`, else `espeak-ng`, else none, so CI stays
+  deterministic), with distractor chatter ("get out of this spell", "four fielders inside the ring"); event
+  banners ("FOUR", "WICKET", "DROPPED") for the VLM; a `broadcast` preset with real replays (earlier frames shown
+  again, scorebug off) after the six and the second wicket. The dropped catch is an `optional` truth event.
+- **Whisper keywords on** (`small.en` int8, VAD, cricket-vocabulary prompt). faster-whisper's PyAV decoder is
+  broken with the installed PyAV, so it decodes our own 16 kHz WAV. Bare "out" removed (too noisy); negations
+  ("not out", "four fielders") discarded; "dropped"/"put down"/"review" mark EXCITEMENT.
+- **VLM confirmation** with qwen3-vl:4b through Ollama: batched (one heavy-job lock per batch), JSON-schema output,
+  tie-breaks between alternative times, `scope=uncertain` to call it only where it can change the outcome.
+- **Gap fix in fusion**: a score revealed right after a scoreboard gap searches the whole hidden span, ranks roars
+  by same-type keyword then loudness, and passes runners-up to the VLM. A peak with a keyword near it needs only
+  5 MAD (instead of 8) to become a candidate, so "dropped!" over a modest roar is found.
+- **Reel policy and cap** (see decisions). **Stale-job reaper** (`cricket-cuts reap --loop 60`, compose service)
+  plus progress ticks inside OCR, Whisper and VLM so slow stages never look dead.
+- **Real-match tooling**: `cricket-cuts eval-match video --cricsheet <id>` (fetch + cache the Cricsheet match from
+  its bulk zips, run, align both innings, write `evals/results/real-<id>.{json,md}` with 20 spot-check rows) and
+  `cricket-cuts tune` (grid search on cached stages).
+
+### Numbers (synthetic, 200 s, ±10 s; raw: `evals/results/synthetic-m2.json`)
+
+| config | default P/R | hard P/R | broadcast P/R | wall (default / hard / broadcast) | VLM calls |
+|---|---|---|---|---|---|
+| ASR off, VLM off | 1.00 / 1.00 | 0.83 / 0.83 | 1.00 / 1.00 | 3.1 / 2.5 / 3.2 s | 0 |
+| ASR on | 1.00 / 1.00 | **1.00 / 1.00** | 1.00 / 1.00 | 15.6 / 15.3 / 17.2 s | 0 |
+| ASR + VLM (uncertain) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 21 / 37 / 49 s | 1 / 3 / 5 |
+| ASR + VLM (all) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 107 / 88 / 63 s | 7 / 8 / 9 |
+
+- Whisper on 200 s of audio: about 13 s (15x real time, CPU int8). It caught four, caught, "is out", fifty,
+  dropped and "put down"; it misheard "six" as "seen"/"fix" every time (realistic ASR error, left as is).
+- `hard` without ASR: the gap fix ranks the two roars in the hidden span by loudness, and with the louder
+  commentary mix the dropped-catch roar (6.1) edges out the four's (6.0), so it stays at 0.83. The tuning tool
+  confirms no threshold fixes it (all 54 grid points 0.83): it needs a new signal. With ASR the "four" keyword
+  picks the right roar (1.00, and 42 of 54 grid points at 1.00).
+- **VLM finding**: in this run qwen3-vl rejected every candidate, including frames with a full-width "FOUR"
+  banner. P/R stayed 1.00 only because a VLM "no" cannot delete a scoreboard-backed event (by design); the
+  dropped catch (VLM-confirmed only) therefore never reached the reel (`optional_found` 0). The frames sent are
+  correct (checked by eye), so the fault is in the request/response handling (JSON-schema `format` with
+  `think: false` is the suspect). A raw-answer log was added; the fix and re-measurement are in the M4 entry if
+  the shared lock allowed it, otherwise listed under "left".
+- Tuning tool: 54 grid points in 5.6 s from cached stages (20.9 s with ASR, mostly loading the Whisper model).
+
+### Decisions taken on the user's behalf (all configurable)
+- **Low-confidence moments** (dropped catches, reviews: no scoreboard change) go into the reel only when the VLM
+  confirms them: `CC_PIPELINE_REEL_LOW_CONFIDENCE=vlm_confirmed` (also `never` / `always`).
+- **Reel length cap 10 minutes**: `CC_PIPELINE_REEL_MAX_S=600`; over it, whole clips are dropped by priority
+  (wicket > six > milestone > four > excitement, then confidence) and stay in the chapter list with `reel_t=null`.
+- **Both innings** are evaluated by default (`eval-match --innings both`).
+- The VLM cannot relabel or (by default) delete a scoreboard-backed event; `CC_PIPELINE_REEL_VLM_VETO_SCOREBOARD`
+  turns the veto on. Rationale: a scoreboard delta is near ground truth, a 4B VLM is not.
+- VLM scope defaults to `uncertain` (cost: 1-5 calls per 200 s instead of 7-9).
+- Commentary in the fixtures is mixed at speech RMS 0.1 over a crowd murmur of 0.02 (broadcast mixes keep the
+  commentary mic well above the crowd); at 0.05 Whisper lost every line spoken over a roar.
+- The API now listens on 8301 inside the container too (no port 8000 anywhere).
+
+### Left / blocked on the user
+- **First real match evaluated against Cricsheet**: blocked on a match video. Drop it anywhere and run
+  `cricket-cuts eval-match <video> --cricsheet <id> --asr --vlm`, then tick the 20 spot-check rows in the report.
+- **Thresholds tuned on real audio**: same video, `cricket-cuts tune <video> --cricsheet <id> --asr`.
+
+
+## 2026-12-31: M3 (web UI, MCP server)
+
+### Built
+- `GET /` serves a single static page (`app/web/index.html`, no build step): drag-and-drop upload with an upload
+  progress bar, recent jobs, live progress over SSE (`EventSource` on `/jobs/{id}/progress`), the reel in a
+  `<video>` element, and chapter cards that seek the reel to `reel_t` on click. The playing chapter is highlighted,
+  chapters cut by the length cap are shown greyed out, and `/#<job id>` deep-links to a job.
+- Seeking needs byte ranges: `/jobs/{id}/highlights` answers `Range` with 206 (tested).
+- MCP server `cricket-cuts-mcp` (MCP Python SDK 2.x, `MCPServer`): `make_highlights(path, wait_s)`,
+  `job_status(job_id)`, `list_events(job_id, type)`. It is a thin controller over a typed HTTP client of the API,
+  so it holds no pipeline code and works against compose or a remote deployment. Transports: stdio (desktop
+  clients) or streamable HTTP on 127.0.0.1:8302.
+
+### Verified
+- Test: the three MCP tools against the in-process API on the synthetic match (6 chapters, wickets at 71 s and
+  161 s), plus the UI route and a 206 range response.
+- Live: API on 8303 plus an RQ worker on the compose Postgres/Redis, a synthetic upload streamed queued → running →
+  every stage → succeeded over SSE; headless Chrome screenshot in `docs/img/web-ui.png`; the MCP server over
+  streamable HTTP listed the three tools and returned the two wickets.
+
+### Decisions
+- No frontend framework or build step: one HTML file is enough for upload, SSE and seeking, and keeps the Docker
+  image Python-only.
+- The MCP server talks to the HTTP API rather than the database, so it needs no credentials beyond the API URL.
+- `list_events` returns `{job_id, type, count, events}` instead of a bare list (MCP clients get one text block).
+
+### Left
+- No auth on the API or the UI (local use only; ports are bound to 127.0.0.1).
+
+## 2026-12-31: M4 (batter milestones, replays, time shards, S3)
+
+### Built
+- **Batter milestones**: the scoreboard locator's detections also vote for the batting strip (`NAME 46*` lines off
+  the score line). One ffmpeg crop of the union of both regions per sample; each reader takes its sub-crop, so the
+  strip costs OCR calls but no extra decoding. Per-batter debouncing (2 reads, never down, ≤ 8 a step; first
+  sighting is a baseline) emits milestones at 50/100/150/200, which fusion attaches to the matching score change
+  (`GILL 50` chapter). Without a strip, a "fifty"/"hundred" keyword on a scoring shot adds a milestone.
+- **Replay detection**: a scoreboard gap (2-40 s) starting within 20 s after a kept event is a replay when at least
+  half its frames are within 8 bits (64-bit dHash of the frame centre) of the event's own frames; replays are cut
+  out of clips that do not contain an event, and listed in `chapters.json` as `replays_skipped`.
+- **Time-sharded OCR**: windows of `shard_s` (default 1800 s) on the sampling grid, each cached separately
+  (`shards/scoreboard-<key>-<start>-<end>.json`, so a crash resumes at the last finished shard), optionally in a
+  spawn-based process pool (`shard_workers`). `iter_frames` gained a duration limit and a scale filter.
+- **S3 storage**: `Storage` interface with `LocalStorage` and `S3Storage` (boto3). Uploads are hashed into a local
+  cache then put to `uploads/<sha>.<ext>` (deduped), workers fetch inputs once, outputs go to `jobs/<id>/`, and the
+  API answers artifact requests with a 307 to a presigned URL signed for the public endpoint. Compose profile `s3`
+  adds MinIO on 127.0.0.1:8390 (console 8391), using the same community image as JEE Lens.
+
+### Numbers
+- `broadcast` preset, ASR/VLM off: P/R 1.00 on 7 events including the batter fifty (found at the right time,
+  detail `GILL 50`); both replays detected; reel 64.35 s → 58.7 s with replay skipping, P/R unchanged. `default`
+  and `hard`: no replay falsely detected (the `hard` replay contains its own four, so it is never cut).
+- Sharding on the 200 s match (4 shards of 60 s, 2 processes): readings identical to one pass (200/200, batters
+  identical too); wall 5.0 s vs 3.7 s, since each process loads its own OCR model. The 30-minute benchmark
+  (1 vs 2 vs 4 workers) is queued behind the shared heavy-job lock; see the next entry for its result.
+- S3 end to end against the MinIO container: API and worker with separate caches (two simulated hosts), upload →
+  job succeeded → `/highlights` 307 to a presigned MinIO URL → a range request returns 206; the web UI plays the reel
+  and lists 7 chapters straight from MinIO (CORS fine).
+
+### Decisions
+- Batting strips printed on the score line itself are not parsed yet (only a separate line).
+- Replay detection needs a scoreboard gap: broadcasts that keep the scorebug during replays, and replays from a
+  new camera angle, are not detected (the clip then just keeps them, the old behaviour). On synthetic video the
+  close-ups are static, so frame matching alone would also match non-replay windows; the gap gate is what keeps
+  precision. Real-broadcast precision of this step is unmeasured.
+- Shard size and worker count are not part of any cache key: results are identical by construction (tested).
+- S3 is opt-in (`CC_STORAGE=s3` + compose profile); the default stack is unchanged. Stage caches stay on the
+  worker's disk (not synced to S3), so a job that moves hosts re-runs its stages.
+- Dev MinIO credentials follow the existing dev-default pattern (`cricket` / `cricket-secret`, overridable in
+  `.env`).
+
+### Left
+- Fix the VLM request (it rejected every candidate in the M2 run) and re-measure; queued behind the shared lock.
+- Real-match numbers for everything above (needs the match video).

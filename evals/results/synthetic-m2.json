@@ -1,0 +1,1754 @@
+{
+  "hardware": "arm64 Darwin (MacBook Pro M3 Pro, CPU; Ollama on Metal)",
+  "asr_model": "small.en int8",
+  "vlm_model": "qwen3-vl:4b",
+  "runs": [
+    {
+      "config": "off",
+      "preset": "default",
+      "wall_s": 3.08,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.065,
+        "audio": 0.11,
+        "scoreboard": 1.585,
+        "asr": 0.0,
+        "fusion": 0.001,
+        "vlm": 0.0,
+        "cut": 1.034
+      },
+      "vlm_calls": 0,
+      "keywords": [],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.764,
+          null
+        ],
+        [
+          "wicket",
+          70.85,
+          0.783,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "four",
+          130.95,
+          0.75,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          0.746,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "off",
+      "preset": "hard",
+      "wall_s": 2.53,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.833,
+        "recall": 0.833,
+        "f1": 0.833
+      },
+      "per_type": {
+        "four": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.64,
+      "optional_found": 0,
+      "reel_s": 63.4,
+      "stage_seconds": {
+        "extract": 0.06,
+        "audio": 0.066,
+        "scoreboard": 1.378,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 0.0,
+        "cut": 0.945
+      },
+      "vlm_calls": 0,
+      "keywords": [],
+      "false_positives": [
+        [
+          "four",
+          145.95
+        ]
+      ],
+      "false_negatives": [
+        [
+          "four",
+          130.0
+        ]
+      ],
+      "candidates": [
+        [
+          "four",
+          40.0,
+          0.6,
+          null
+        ],
+        [
+          "wicket",
+          70.8,
+          0.79,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "four",
+          145.95,
+          0.752,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          0.745,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "off",
+      "preset": "broadcast",
+      "wall_s": 3.17,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.059,
+        "audio": 0.064,
+        "scoreboard": 1.97,
+        "asr": 0.0,
+        "fusion": 0.001,
+        "vlm": 0.0,
+        "cut": 1.001
+      },
+      "vlm_calls": 0,
+      "keywords": [],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.764,
+          null
+        ],
+        [
+          "wicket",
+          70.85,
+          0.783,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "four",
+          130.95,
+          0.75,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          0.746,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr",
+      "preset": "default",
+      "wall_s": 15.56,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 12.894,
+        "fusion": 0.001,
+        "vlm": 0.0,
+        "cut": 1.072
+      },
+      "vlm_calls": 0,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          70.72,
+          "caught",
+          "wicket"
+        ],
+        [
+          72.2,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.48,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          146.68,
+          "dropped",
+          "excitement"
+        ],
+        [
+          148.02,
+          "put down",
+          "excitement"
+        ],
+        [
+          160.69,
+          "caught",
+          "wicket"
+        ],
+        [
+          162.19,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.49,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.914,
+          null
+        ],
+        [
+          "wicket",
+          70.85,
+          0.933,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          1.0,
+          null
+        ],
+        [
+          "four",
+          130.95,
+          0.9,
+          null
+        ],
+        [
+          "excitement",
+          145.95,
+          0.364,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          0.896,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr",
+      "preset": "hard",
+      "wall_s": 15.25,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 0,
+      "reel_s": 63.45,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 13.063,
+        "fusion": 0.0,
+        "vlm": 0.0,
+        "cut": 1.06
+      },
+      "vlm_calls": 0,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          72.15,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.49,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          148.0,
+          "put down",
+          "excitement"
+        ],
+        [
+          162.22,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.5,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.0,
+          0.75,
+          null
+        ],
+        [
+          "wicket",
+          70.8,
+          0.94,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          1.0,
+          null
+        ],
+        [
+          "four",
+          131.0,
+          0.9,
+          null
+        ],
+        [
+          "excitement",
+          145.95,
+          0.363,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          0.895,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr",
+      "preset": "broadcast",
+      "wall_s": 17.2,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 15.228,
+        "fusion": 0.0,
+        "vlm": 0.0,
+        "cut": 0.982
+      },
+      "vlm_calls": 0,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          70.72,
+          "caught",
+          "wicket"
+        ],
+        [
+          72.2,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.48,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          146.68,
+          "dropped",
+          "excitement"
+        ],
+        [
+          148.02,
+          "put down",
+          "excitement"
+        ],
+        [
+          160.69,
+          "caught",
+          "wicket"
+        ],
+        [
+          162.19,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.49,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.914,
+          null
+        ],
+        [
+          "wicket",
+          70.85,
+          0.933,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          1.0,
+          null
+        ],
+        [
+          "four",
+          130.95,
+          0.9,
+          null
+        ],
+        [
+          "excitement",
+          145.95,
+          0.364,
+          null
+        ],
+        [
+          "wicket",
+          160.9,
+          0.896,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr+vlm(uncertain)",
+      "preset": "default",
+      "wall_s": 20.95,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 18.898,
+        "cut": 1.059
+      },
+      "vlm_calls": 1,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          70.72,
+          "caught",
+          "wicket"
+        ],
+        [
+          72.2,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.48,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          146.68,
+          "dropped",
+          "excitement"
+        ],
+        [
+          148.02,
+          "put down",
+          "excitement"
+        ],
+        [
+          160.69,
+          "caught",
+          "wicket"
+        ],
+        [
+          162.19,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.49,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.914,
+          null
+        ],
+        [
+          "wicket",
+          70.85,
+          0.933,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          1.0,
+          null
+        ],
+        [
+          "four",
+          130.95,
+          0.9,
+          null
+        ],
+        [
+          "excitement",
+          145.95,
+          0.182,
+          false
+        ],
+        [
+          "wicket",
+          160.9,
+          0.896,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr+vlm(uncertain)",
+      "preset": "hard",
+      "wall_s": 37.4,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 0,
+      "reel_s": 63.45,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.001,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 35.36,
+        "cut": 0.886
+      },
+      "vlm_calls": 3,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          72.15,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.49,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          148.0,
+          "put down",
+          "excitement"
+        ],
+        [
+          162.22,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.5,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.0,
+          0.75,
+          null
+        ],
+        [
+          "wicket",
+          70.8,
+          0.94,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.85,
+          null
+        ],
+        [
+          "milestone",
+          100.75,
+          1.0,
+          null
+        ],
+        [
+          "four",
+          131.0,
+          0.45,
+          false
+        ],
+        [
+          "excitement",
+          145.95,
+          0.181,
+          false
+        ],
+        [
+          "wicket",
+          160.9,
+          0.895,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr+vlm(uncertain)",
+      "preset": "broadcast",
+      "wall_s": 48.56,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 45.61,
+        "cut": 1.762
+      },
+      "vlm_calls": 5,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          70.72,
+          "caught",
+          "wicket"
+        ],
+        [
+          72.2,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.48,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          146.68,
+          "dropped",
+          "excitement"
+        ],
+        [
+          148.02,
+          "put down",
+          "excitement"
+        ],
+        [
+          160.69,
+          "caught",
+          "wicket"
+        ],
+        [
+          162.19,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.49,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.914,
+          null
+        ],
+        [
+          "wicket",
+          70.85,
+          0.933,
+          null
+        ],
+        [
+          "six",
+          100.75,
+          0.425,
+          false
+        ],
+        [
+          "milestone",
+          100.75,
+          0.5,
+          false
+        ],
+        [
+          "four",
+          130.95,
+          0.9,
+          null
+        ],
+        [
+          "excitement",
+          145.95,
+          0.182,
+          false
+        ],
+        [
+          "wicket",
+          160.9,
+          0.896,
+          null
+        ]
+      ]
+    },
+    {
+      "config": "asr+vlm(all)",
+      "preset": "default",
+      "wall_s": 106.8,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.001,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 104.738,
+        "cut": 0.936
+      },
+      "vlm_calls": 7,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          70.72,
+          "caught",
+          "wicket"
+        ],
+        [
+          72.2,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.48,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          146.68,
+          "dropped",
+          "excitement"
+        ],
+        [
+          148.02,
+          "put down",
+          "excitement"
+        ],
+        [
+          160.69,
+          "caught",
+          "wicket"
+        ],
+        [
+          162.19,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.49,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.457,
+          false
+        ],
+        [
+          "wicket",
+          70.85,
+          0.467,
+          false
+        ],
+        [
+          "six",
+          100.75,
+          0.425,
+          false
+        ],
+        [
+          "milestone",
+          100.75,
+          0.5,
+          false
+        ],
+        [
+          "four",
+          130.95,
+          0.45,
+          false
+        ],
+        [
+          "excitement",
+          145.95,
+          0.182,
+          false
+        ],
+        [
+          "wicket",
+          160.9,
+          0.448,
+          false
+        ]
+      ]
+    },
+    {
+      "config": "asr+vlm(all)",
+      "preset": "hard",
+      "wall_s": 87.73,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.7,
+      "optional_found": 0,
+      "reel_s": 63.45,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 85.657,
+        "cut": 0.979
+      },
+      "vlm_calls": 8,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          72.15,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.49,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          148.0,
+          "put down",
+          "excitement"
+        ],
+        [
+          162.22,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.5,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.0,
+          0.375,
+          false
+        ],
+        [
+          "wicket",
+          70.8,
+          0.47,
+          false
+        ],
+        [
+          "six",
+          100.75,
+          0.425,
+          false
+        ],
+        [
+          "milestone",
+          100.75,
+          0.5,
+          false
+        ],
+        [
+          "four",
+          131.0,
+          0.45,
+          false
+        ],
+        [
+          "excitement",
+          145.95,
+          0.181,
+          false
+        ],
+        [
+          "wicket",
+          160.9,
+          0.448,
+          false
+        ]
+      ]
+    },
+    {
+      "config": "asr+vlm(all)",
+      "preset": "broadcast",
+      "wall_s": 63.18,
+      "tolerance_s": 10.0,
+      "overall": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_type": {
+        "four": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "milestone": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "six": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "wicket": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "mean_abs_offset_s": 0.84,
+      "optional_found": 0,
+      "reel_s": 64.3,
+      "stage_seconds": {
+        "extract": 0.0,
+        "audio": 0.0,
+        "scoreboard": 0.0,
+        "asr": 0.0,
+        "fusion": 0.0,
+        "vlm": 61.152,
+        "cut": 0.935
+      },
+      "vlm_calls": 9,
+      "keywords": [
+        [
+          42.58,
+          "four",
+          "four"
+        ],
+        [
+          70.72,
+          "caught",
+          "wicket"
+        ],
+        [
+          72.2,
+          "is out",
+          "wicket"
+        ],
+        [
+          73.48,
+          "wicket",
+          "wicket"
+        ],
+        [
+          105.74,
+          "fifty",
+          "milestone"
+        ],
+        [
+          132.6,
+          "four",
+          "four"
+        ],
+        [
+          146.68,
+          "dropped",
+          "excitement"
+        ],
+        [
+          148.02,
+          "put down",
+          "excitement"
+        ],
+        [
+          160.69,
+          "caught",
+          "wicket"
+        ],
+        [
+          162.19,
+          "is out",
+          "wicket"
+        ],
+        [
+          163.49,
+          "wicket",
+          "wicket"
+        ]
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "candidates": [
+        [
+          "four",
+          40.85,
+          0.457,
+          false
+        ],
+        [
+          "wicket",
+          70.85,
+          0.467,
+          false
+        ],
+        [
+          "six",
+          100.75,
+          0.425,
+          false
+        ],
+        [
+          "milestone",
+          100.75,
+          0.5,
+          false
+        ],
+        [
+          "four",
+          130.95,
+          0.45,
+          false
+        ],
+        [
+          "excitement",
+          145.95,
+          0.182,
+          false
+        ],
+        [
+          "wicket",
+          160.9,
+          0.448,
+          false
+        ]
+      ]
+    }
+  ]
+}

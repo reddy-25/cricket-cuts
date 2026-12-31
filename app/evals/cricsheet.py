@@ -93,24 +93,67 @@ class AlignedEvent(BaseModel):
     ball: Ball
 
 
+def split_innings(changes: list[ScoreChange]) -> list[list[ScoreChange]]:
+    """Cut the OCR score timeline where the total goes backwards (a new innings, adopted by the debouncer)."""
+    segments: list[list[ScoreChange]] = []
+    for c in sorted(changes, key=lambda c: c.t):
+        if not segments or c.before.runs < segments[-1][-1].after.runs:
+            segments.append([])
+        segments[-1].append(c)
+    return segments
+
+
 def align_to_video(
-    balls: list[Ball], changes: list[ScoreChange], score_lag_s: float = 6.0, innings: int = 1
+    balls: list[Ball], changes: list[ScoreChange], score_lag_s: float = 6.0, innings: int | None = None
 ) -> list[AlignedEvent]:
     """Place Cricsheet events on the video timeline via the OCR score timeline.
 
     Each ball's post-delivery total (runs, wickets) is looked up in the debounced scoreboard changes; the
     event time is that change's time minus the graphics lag. Balls whose score never appears on screen
     (ad breaks, OCR gaps) are dropped rather than guessed, and the eval reports how many were aligned.
+
+    Scores repeat across innings (both pass 4/0), so the OCR timeline is split where the total resets and
+    each innings is pinned to the segment (in order) that contains most of its scores. Within a segment,
+    matching is monotonic in time.
     """
-    first_seen: dict[tuple[int, int], float] = {}
-    for c in changes:
-        first_seen.setdefault((c.after.runs, c.after.wickets), c.t)
+    segments = split_innings(changes)
+    numbers = sorted({b.innings for b in balls if innings is None or b.innings == innings})
     out: list[AlignedEvent] = []
-    for b in balls:
-        if b.innings != innings or not b.event_types:
+    next_segment = 0
+    for inn in numbers:
+        mine = [b for b in balls if b.innings == inn and b.event_types]
+        wanted = {(b.runs_after, b.wickets_after) for b in mine}
+        scores = [sum((c.after.runs, c.after.wickets) in wanted for c in seg) for seg in segments[next_segment:]]
+        if not scores or max(scores) == 0:
             continue
-        t = first_seen.get((b.runs_after, b.wickets_after))
-        if t is None:
-            continue
-        out.extend(AlignedEvent(type=typ, t=round(max(0.0, t - score_lag_s), 2), ball=b) for typ in b.event_types)
+        best = next_segment + scores.index(max(scores))
+        next_segment = best + 1
+        cursor = -1.0
+        for b in mine:
+            hit = next(
+                (
+                    c
+                    for c in segments[best]
+                    if c.t > cursor and (c.after.runs, c.after.wickets) == (b.runs_after, b.wickets_after)
+                ),
+                None,
+            )
+            if hit is None:
+                continue
+            cursor = hit.t
+            t = round(max(0.0, hit.t - score_lag_s), 2)
+            out.extend(AlignedEvent(type=typ, t=t, ball=b) for typ in b.event_types)
     return out
+
+
+def ocr_coverage(balls: list[Ball], seen: set[tuple[int, int]], innings: int | None = None) -> float | None:
+    """Share of score-changing balls whose post-ball score was read on screen at least once."""
+    scoring = [
+        b
+        for i, b in enumerate(balls)
+        if (innings is None or b.innings == innings)
+        and (i == 0 or (b.runs_after, b.wickets_after) != (balls[i - 1].runs_after, balls[i - 1].wickets_after))
+    ]
+    if not scoring:
+        return None
+    return round(sum((b.runs_after, b.wickets_after) in seen for b in scoring) / len(scoring), 3)

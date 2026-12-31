@@ -57,3 +57,21 @@ def test_alignment_uses_the_ocr_score_timeline() -> None:
     ]
     aligned = align_to_video(balls, changes, score_lag_s=6.0)
     assert [(a.type, a.t) for a in aligned] == [(EventType.FOUR, 14.0), (EventType.WICKET, 89.0)]
+
+
+def test_alignment_keeps_innings_apart_when_scores_repeat() -> None:
+    second = {"team": "Australia", "overs": [{"over": 0, "deliveries": [_d("X", 4), _d("X", 0, wicket="caught")]}]}
+    balls = parse_match({"innings": [MATCH["innings"][0], second]})
+
+    def ch(t: float, a: tuple[int, int], b: tuple[int, int]) -> ScoreChange:
+        return ScoreChange(t=t, before=Score(runs=a[0], wickets=a[1]), after=Score(runs=b[0], wickets=b[1]))
+
+    # Innings 1 reaches 4/0 at 20 s; innings 2 also reaches 4/0, at 1000 s, after the total reset.
+    changes = [ch(20, (0, 0), (4, 0)), ch(95, (15, 0), (15, 1)), ch(1000, (0, 0), (4, 0)), ch(1030, (4, 0), (4, 1))]
+    aligned = align_to_video(balls, changes, score_lag_s=6.0)
+    assert [(a.ball.innings, a.type, a.t) for a in aligned] == [
+        (1, EventType.FOUR, 14.0),
+        (1, EventType.WICKET, 89.0),
+        (2, EventType.FOUR, 994.0),
+        (2, EventType.WICKET, 1024.0),
+    ]

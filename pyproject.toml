@@ -28,10 +28,12 @@ dependencies = [
 
 [project.optional-dependencies]
 asr = ["faster-whisper>=1.0"]
+mcp = ["mcp>=2.0"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [project.scripts]
 cricket-cuts = "app.cli:main"
+cricket-cuts-mcp = "app.mcp.server:main"
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -39,6 +41,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["web/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -58,7 +63,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/"]
 
 [[tool.mypy.overrides]]
-module = ["rapidocr_onnxruntime.*", "rq.*", "faster_whisper.*", "sse_starlette.*"]
+module = ["rapidocr_onnxruntime.*", "rq.*", "faster_whisper.*", "sse_starlette.*", "moto.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true
 
 [tool.ruff.lint.isort]

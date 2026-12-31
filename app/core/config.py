@@ -90,3 +90,13 @@ class Settings(BaseSettings):
     @property
     def jobs_dir(self) -> Path:
         return self.data_dir / "jobs"
+
+
+class McpSettings(BaseSettings):
+    """The MCP server is a separate process and only needs to reach the API."""
+
+    model_config = SettingsConfigDict(env_prefix="CC_MCP_", env_file=".env", extra="ignore")
+
+    api_url: str = "http://localhost:8301"
+    host: str = "127.0.0.1"
+    port: int = 8302

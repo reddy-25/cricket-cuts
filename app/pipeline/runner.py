@@ -36,7 +36,7 @@ from app.pipeline.replays import detect_replays
 from app.pipeline.ticks import Tick, noop, throttled
 from app.pipeline.vlm import EventConfirmer
 
-PIPELINE_VERSION = "2"
+PIPELINE_VERSION = "3"
 ProgressFn = Callable[[Stage, float], None]
 T = TypeVar("T")
 

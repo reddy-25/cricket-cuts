@@ -41,7 +41,8 @@ wicket (dropped catch, review, near miss). Keep the reason to one short sentence
 _VERIFY = (
     _LOOK
     + """
-Do these frames show a {kind}? Keep the reason to one short sentence. Answer with JSON only."""
+Do these frames show a {kind}? Any one clear sign is enough: an on-screen "{kind}" graphic alone counts as yes.
+Keep the reason to one short sentence. Answer with JSON only."""
 )
 
 _REASON: dict[str, Any] = {"type": "string", "maxLength": 160}

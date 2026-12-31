@@ -17,9 +17,10 @@ worker pipeline (each stage cached, keyed by input hash + config; OCR also cache
                  ─► scoreboard + batting strip: locate once → OCR crops every 1 s (RapidOCR/ONNX) → debounce
                  ─► commentary keywords (faster-whisper small.en, VAD, cricket prompt)
   ─► fusion (scoreboard delta = type, crowd roar = time, replay gaps searched, batter milestones)
-  ─► VLM confirm / tie-break (qwen3-vl:4b via Ollama) ─► reel policy + 10-minute cap
+  ─► VLM confirm / tie-break (any vision model via the LLM gateway) ─► reel policy + 10-minute cap
   ─► cut from the shot change before each ball, replays skipped ─► highlights.mp4 + chapters.json
 storage: shared volume, or S3/MinIO with presigned URLs
+model calls: OpenAI-compatible LiteLLM gateway, model picked by name (local-qwen3-vl-4b, gemini-flash, ...)
 ```
 
 The full HLD/LLD (state machine, schema, retries, scaling, eval method) is in [docs/DESIGN.md](docs/DESIGN.md);
@@ -34,6 +35,11 @@ curl -N localhost:8301/jobs/<id>/progress        # live progress (SSE)
 curl localhost:8301/jobs/<id>/events?type=wicket
 curl -o reel.mp4 localhost:8301/jobs/<id>/highlights
 ```
+
+Model calls (the VLM step) go through an OpenAI-compatible gateway, by default a LiteLLM proxy on
+`localhost:8090/v1` (`host.docker.internal:8090` from containers). Put its key in `.env` as `CC_LLM_API_KEY` and
+pick the vision model by gateway name with `CC_PIPELINE_VLM_MODEL` (`local-qwen3-vl-4b` on the host's Ollama,
+`gemini-flash`, `gemini-pro`); no provider is hard-wired. Whisper runs locally (faster-whisper).
 
 Object storage instead of the shared volume: `CC_STORAGE=s3` in `.env`, then
 `COMPOSE_PROFILES=s3 docker compose up -d` (MinIO on 8390, console 8391).
@@ -68,7 +74,7 @@ Tools: `make_highlights(path)`, `job_status(job_id)`, `list_events(job_id, type)
 
 ## Results so far (synthetic only)
 
-Measured on a MacBook Pro (M3 Pro; OCR and Whisper on CPU, qwen3-vl:4b via Ollama), 200 s synthetic matches at
+Measured on a MacBook Pro (M3 Pro; OCR and Whisper on CPU, qwen3-vl:4b on Ollama), 200 s synthetic matches at
 640x360 with TTS commentary, OCR every 1 s, ±10 s tolerance. Raw numbers in [evals/results/](evals/results/),
 method and caveats in [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -83,6 +89,9 @@ method and caveats in [docs/PROGRESS.md](docs/PROGRESS.md).
 - The dropped catch has no score change, so it goes into the reel only when the VLM (qwen3-vl:4b) confirms it.
 - `broadcast`: the batter's fifty comes from OCR of the batting strip (`GILL 50`), and both replays are detected
   and cut (reel 64.4 s → 58.7 s with the same P/R).
+- The VLM goes through the shared LLM gateway: `local-qwen3-vl-4b` there gives the same P/R, calls and seconds per
+  call (2-11 s) as calling Ollama directly; `gemini-flash` gave the right label on the dropped catch, but its free
+  tier (20 requests a day) ran out before the other presets ([PROGRESS.md](docs/PROGRESS.md)).
 - Getting the VLM to help took three fixes (unparsed answers, label bias, an over-strict prompt); see
   [PROGRESS.md](docs/PROGRESS.md). The synthetic banners make its job easy; real footage is the real test.
 

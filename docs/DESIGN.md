@@ -41,7 +41,7 @@ built; `docs/PROGRESS.md` is the dated log with measured numbers and the decisio
 | Reaper | requeues RUNNING jobs that stopped moving and that RQ no longer owns | `cricket-cuts reap --loop 60` compose service [M2] |
 | Web UI | upload, live progress, chapter list that seeks the reel | one static page served at `/` [M3] |
 | MCP server | `make_highlights`, `job_status`, `list_events` for assistants | separate process over the HTTP API; stdio or HTTP on 8302 [M3] |
-| Ollama (host) | `qwen3-vl:4b` for candidate confirmation | `localhost:11434` natively, `host.docker.internal` from containers |
+| LLM gateway (shared LiteLLM) | every model call: VLM confirmation by model name (`local-qwen3-vl-4b` on Ollama, `gemini-flash`, `gemini-pro`) | OpenAI-compatible, `localhost:8090/v1` natively, `host.docker.internal:8090/v1` from containers; bearer key from the environment |
 
 ### Why RQ over arq
 The pipeline is CPU-bound sync work (ffmpeg subprocesses, ONNX OCR, Whisper). arq's value is asyncio
@@ -60,7 +60,7 @@ worker processes (`docker compose up --scale worker=N`).
    job becomes `succeeded`.
 
 ### Failure handling and retries
-- **Transient errors** (ffmpeg crash, Ollama timeout): the exception propagates to RQ, which retries up to
+- **Transient errors** (ffmpeg crash, gateway timeout): the exception propagates to RQ, which retries up to
   `CC_JOB_MAX_RETRIES` times with back-off (10 s, 60 s, 300 s). Before re-raising, the job goes to `queued` (if
   retries remain) or `failed` with the error text.
 - **Hard kills** (OOM, `job_timeout`): no exception handler runs, so the row stays `running`. RQ runs one
@@ -156,6 +156,10 @@ pairs to event types. Bare "out" is not a keyword (commentary says "out of the g
 "he's out", "gone", "bowled", "caught", "lbw" are. Negations are matched first and discarded ("not out",
 "four fielders", "six overs"). "dropped", "put down" and "review" mark EXCITEMENT. Off by default
 (`CC_PIPELINE_ASR_ENABLED`); transcription holds the shared heavy-job lock when `CC_HEAVY_LOCK_DIR` is set.
+Whisper stays local on purpose: it needs word timestamps over the whole match audio, and the LLM gateway has no
+transcription route yet. Groq hosts `whisper-large-v3-turbo` (OpenAI-compatible `/audio/transcriptions` with
+`timestamp_granularities=word`); once the gateway exposes it, a second `KeywordSpotter` that uploads the WAV in
+chunks under the free-tier file limit would be a small change.
 
 ### 3.5 FUSION [M1, gap fix M2, batters M4] (`Fusion.fuse(changes, peaks, keywords, gaps, batters)`)
 - **Type from the scoreboard**: +6 → SIX, +4/+5 → FOUR (5 = boundary plus an extra), +1 wicket → WICKET, team
@@ -177,10 +181,22 @@ pairs to event types. Bare "out" is not a keyword (commentary says "out of the g
 
 ### 3.6 VLM confirmation [M2]
 `EventConfirmer.confirm(video, candidates) -> candidates` (a batch, so one heavy-job lock covers it).
-`OllamaConfirmer` sends 3 JPEG frames at `t+2, t+6, t+10 s` (celebrations, graphics, replays) to `qwen3-vl:4b`
-with `think: false`, temperature 0 and a JSON-schema `format` (reason capped at 160 characters so the answer
-is never cut off). The installed Ollama returns the structured answer in `message.thinking` when thinking is off,
-so the parser reads `thinking` when `content` is empty.
+`VlmConfirmer` sends 3 JPEG frames at `t+2, t+6, t+10 s` (celebrations, graphics, replays) as base64 data URLs
+to an OpenAI-compatible `/chat/completions` endpoint, the shared LiteLLM gateway (`CC_LLM_BASE_URL`,
+`CC_LLM_API_KEY`), so the provider is a setting, not code: `CC_PIPELINE_VLM_MODEL` is a gateway model name
+(default `local-qwen3-vl-4b`, which LiteLLM forwards to the host's Ollama; `gemini-flash` and `gemini-pro` are
+hosted). The request has temperature 0 and `response_format: json_schema` (reason capped at 160 characters so
+the answer is never cut off), which LiteLLM maps to Ollama's `format` and Gemini's response schema.
+- `CC_PIPELINE_VLM_REASONING_EFFORT` is sent as `reasoning_effort`: `none` turns qwen3-vl's thinking off (with
+  thinking on it spent all 256 tokens reasoning and never answered); Gemini Flash rejects `none`, so it uses
+  `low`. qwen3-vl via Ollama still returns its structured answer in the reasoning field (LiteLLM's
+  `reasoning_content`) with an empty `content`, so the parser falls back to it; it also keeps the first `{...}` if a
+  model wraps the JSON in prose.
+- 429 and 503 (free-tier rate limits, a busy local model) are retried up to 4 times, sleeping as long as
+  `Retry-After` says (capped at 120 s), otherwise 2, 4, 8, 16 s; so are dropped connections (a gateway restart).
+  Other errors, and a limit that outlasts the retries (a daily free-tier quota), propagate and RQ retries the job.
+- The heavy-job lock is only taken for `local-*` models: hosted models do not load this machine.
+- The model name is part of the VLM stage's cache key, so switching models re-runs only VLM and CUT.
 - A scoreboard-backed candidate gets a yes/no question ("do these frames show a four? any one clear sign is
   enough"): asked to pick from a list, qwen3-vl:4b called most banners "excitement". It is never relabelled (a
   scoreboard delta beats a 4B VLM); a "no" marks it `confirmed=false` and halves its confidence, and

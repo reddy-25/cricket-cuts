@@ -1,0 +1,697 @@
+{
+ "machine": "MacBook Pro M3 Pro 18 GB; OCR/Whisper CPU; VLM via the shared LiteLLM gateway (localhost:8090/v1); shared machine",
+ "fixtures": "out/m4/{default,hard,broadcast}.mp4, the same 200 s fixtures as synthetic-m4.json",
+ "notes": {
+  "local-qwen3-vl-4b": "gateway -> ollama_chat/qwen3-vl:4b on the host (Metal), reasoning_effort=none, ASR on",
+  "gemini-flash": "gateway -> gemini/gemini-flash-latest, reasoning_effort=low, ASR on, scope uncertain. Only the default preset completed: the free tier's 20 requests/day/model quota ran out during the hard preset (429, Google retryDelay ~17 h); gemini-pro had no free quota left either. The single call took 174 s because the gateway itself retried 429s (router num_retries) before answering; the row was copied from the run log since the run was stopped.",
+  "s_per_vlm_call": "client-side wall time per successful /chat/completions call (3 frames at 640 px, one JSON verdict)",
+  "gateway_restart": "the gateway container was restarted by something else during the first broadcast/all run; the client now retries dropped connections, and that preset was re-run"
+ },
+ "presets": [
+  {
+   "preset": "default",
+   "config": "asr+vlm(uncertain)",
+   "provider": "ollama-local",
+   "model": "local-qwen3-vl-4b",
+   "reasoning_effort": "none",
+   "wall_s": 16.76,
+   "tolerance_s": 10.0,
+   "overall": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "per_type": {
+    "four": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "milestone": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "six": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wicket": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "mean_abs_offset_s": 0.84,
+   "optional_found": 1,
+   "reel_s": 77.25,
+   "vlm_calls": 1,
+   "vlm_stage_s": 2.148,
+   "s_per_vlm_call": 2.02,
+   "chapters": [
+    [
+     "four",
+     40.85,
+     "39/1 -> 43/1",
+     null,
+     6.85
+    ],
+    [
+     "wicket",
+     70.85,
+     "44/1 -> 44/2",
+     null,
+     19.7
+    ],
+    [
+     "six",
+     100.75,
+     "44/2 -> 50/2",
+     null,
+     32.45
+    ],
+    [
+     "milestone",
+     100.75,
+     "44/2 -> 50/2",
+     null,
+     32.45
+    ],
+    [
+     "four",
+     130.95,
+     "52/2 -> 56/2",
+     null,
+     45.4
+    ],
+    [
+     "excitement",
+     145.95,
+     null,
+     0.9,
+     58.35
+    ],
+    [
+     "wicket",
+     160.9,
+     "56/2 -> 56/3",
+     null,
+     71.25
+    ]
+   ]
+  },
+  {
+   "preset": "hard",
+   "config": "asr+vlm(uncertain)",
+   "provider": "ollama-local",
+   "model": "local-qwen3-vl-4b",
+   "reasoning_effort": "none",
+   "wall_s": 43.39,
+   "tolerance_s": 10.0,
+   "overall": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "per_type": {
+    "four": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "milestone": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "six": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wicket": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "mean_abs_offset_s": 0.7,
+   "optional_found": 1,
+   "reel_s": 76.4,
+   "vlm_calls": 3,
+   "vlm_stage_s": 30.008,
+   "s_per_vlm_call": 9.84,
+   "chapters": [
+    [
+     "four",
+     40.0,
+     "39/1 -> 43/1",
+     null,
+     6.0
+    ],
+    [
+     "wicket",
+     70.8,
+     "44/1 -> 44/2",
+     null,
+     18.8
+    ],
+    [
+     "six",
+     100.75,
+     "44/2 -> 50/2",
+     null,
+     31.55
+    ],
+    [
+     "milestone",
+     100.75,
+     "44/2 -> 50/2",
+     null,
+     31.55
+    ],
+    [
+     "four",
+     131.0,
+     "52/2 -> 56/2",
+     0.95,
+     44.55
+    ],
+    [
+     "excitement",
+     145.95,
+     null,
+     0.9,
+     57.5
+    ],
+    [
+     "wicket",
+     160.9,
+     "56/2 -> 56/3",
+     null,
+     70.4
+    ]
+   ]
+  },
+  {
+   "preset": "broadcast",
+   "config": "asr+vlm(uncertain)",
+   "provider": "ollama-local",
+   "model": "local-qwen3-vl-4b",
+   "reasoning_effort": "none",
+   "wall_s": 60.24,
+   "tolerance_s": 10.0,
+   "overall": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "per_type": {
+    "four": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "milestone": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "six": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wicket": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "mean_abs_offset_s": 0.86,
+   "optional_found": 1,
+   "reel_s": 71.65,
+   "vlm_calls": 5,
+   "vlm_stage_s": 46.116,
+   "s_per_vlm_call": 9.08,
+   "chapters": [
+    [
+     "four",
+     40.9,
+     "39/1 -> 43/1",
+     null,
+     6.9
+    ],
+    [
+     "milestone",
+     40.9,
+     "GILL 50",
+     null,
+     6.9
+    ],
+    [
+     "wicket",
+     70.85,
+     "44/1 -> 44/2",
+     null,
+     19.75
+    ],
+    [
+     "six",
+     100.75,
+     "44/2 -> 50/2",
+     0.95,
+     32.5
+    ],
+    [
+     "milestone",
+     100.75,
+     "44/2 -> 50/2",
+     0.9,
+     32.5
+    ],
+    [
+     "four",
+     130.95,
+     "52/2 -> 56/2",
+     null,
+     42.7
+    ],
+    [
+     "excitement",
+     145.95,
+     null,
+     0.9,
+     55.65
+    ],
+    [
+     "wicket",
+     160.9,
+     "56/2 -> 56/3",
+     null,
+     68.55
+    ]
+   ]
+  },
+  {
+   "preset": "default",
+   "config": "asr+vlm(all)",
+   "provider": "ollama-local",
+   "model": "local-qwen3-vl-4b",
+   "reasoning_effort": "none",
+   "wall_s": 95.24,
+   "tolerance_s": 10.0,
+   "overall": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "per_type": {
+    "four": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "milestone": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "six": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wicket": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "mean_abs_offset_s": 0.84,
+   "optional_found": 1,
+   "reel_s": 77.25,
+   "vlm_calls": 7,
+   "vlm_stage_s": 80.768,
+   "s_per_vlm_call": 11.37,
+   "chapters": [
+    [
+     "four",
+     40.85,
+     "39/1 -> 43/1",
+     0.95,
+     6.85
+    ],
+    [
+     "wicket",
+     70.85,
+     "44/1 -> 44/2",
+     0.95,
+     19.7
+    ],
+    [
+     "six",
+     100.75,
+     "44/2 -> 50/2",
+     0.95,
+     32.45
+    ],
+    [
+     "milestone",
+     100.75,
+     "44/2 -> 50/2",
+     0.9,
+     32.45
+    ],
+    [
+     "four",
+     130.95,
+     "52/2 -> 56/2",
+     0.95,
+     45.4
+    ],
+    [
+     "excitement",
+     145.95,
+     null,
+     0.9,
+     58.35
+    ],
+    [
+     "wicket",
+     160.9,
+     "56/2 -> 56/3",
+     0.95,
+     71.25
+    ]
+   ]
+  },
+  {
+   "preset": "hard",
+   "config": "asr+vlm(all)",
+   "provider": "ollama-local",
+   "model": "local-qwen3-vl-4b",
+   "reasoning_effort": "none",
+   "wall_s": 95.76,
+   "tolerance_s": 10.0,
+   "overall": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "per_type": {
+    "four": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "milestone": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "six": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wicket": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "mean_abs_offset_s": 0.7,
+   "optional_found": 1,
+   "reel_s": 76.4,
+   "vlm_calls": 8,
+   "vlm_stage_s": 80.022,
+   "s_per_vlm_call": 9.86,
+   "chapters": [
+    [
+     "four",
+     40.0,
+     "39/1 -> 43/1",
+     0.95,
+     6.0
+    ],
+    [
+     "wicket",
+     70.8,
+     "44/1 -> 44/2",
+     0.95,
+     18.8
+    ],
+    [
+     "six",
+     100.75,
+     "44/2 -> 50/2",
+     0.95,
+     31.55
+    ],
+    [
+     "milestone",
+     100.75,
+     "44/2 -> 50/2",
+     0.9,
+     31.55
+    ],
+    [
+     "four",
+     131.0,
+     "52/2 -> 56/2",
+     0.95,
+     44.55
+    ],
+    [
+     "excitement",
+     145.95,
+     null,
+     0.9,
+     57.5
+    ],
+    [
+     "wicket",
+     160.9,
+     "56/2 -> 56/3",
+     0.95,
+     70.4
+    ]
+   ]
+  },
+  {
+   "preset": "broadcast",
+   "config": "asr+vlm(all)",
+   "provider": "ollama-local",
+   "model": "local-qwen3-vl-4b",
+   "reasoning_effort": "none",
+   "wall_s": 71.39,
+   "tolerance_s": 10.0,
+   "overall": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "per_type": {
+    "four": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "milestone": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "six": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wicket": {
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "mean_abs_offset_s": 0.86,
+   "optional_found": 1,
+   "reel_s": 71.65,
+   "vlm_calls": 10,
+   "vlm_stage_s": 54.853,
+   "s_per_vlm_call": 5.34,
+   "chapters": [
+    [
+     "four",
+     40.9,
+     "39/1 -> 43/1",
+     0.95,
+     6.9
+    ],
+    [
+     "milestone",
+     40.9,
+     "GILL 50",
+     0.9,
+     6.9
+    ],
+    [
+     "wicket",
+     70.85,
+     "44/1 -> 44/2",
+     0.95,
+     19.75
+    ],
+    [
+     "six",
+     100.75,
+     "44/2 -> 50/2",
+     0.95,
+     32.5
+    ],
+    [
+     "milestone",
+     100.75,
+     "44/2 -> 50/2",
+     0.9,
+     32.5
+    ],
+    [
+     "four",
+     130.95,
+     "52/2 -> 56/2",
+     0.95,
+     42.7
+    ],
+    [
+     "excitement",
+     145.95,
+     null,
+     0.9,
+     55.65
+    ],
+    [
+     "wicket",
+     160.9,
+     "56/2 -> 56/3",
+     0.95,
+     68.55
+    ]
+   ]
+  },
+  {
+   "preset": "default",
+   "config": "asr+vlm(uncertain)",
+   "provider": "gemini",
+   "model": "gemini-flash",
+   "reasoning_effort": "low",
+   "wall_s": 188.1,
+   "overall": {
+    "precision": 1.0,
+    "recall": 1.0
+   },
+   "optional_found": 1,
+   "vlm_calls": 1,
+   "s_per_vlm_call": 173.85,
+   "verdicts": [
+    [
+     145.95,
+     "excitement",
+     0.98
+    ]
+   ],
+   "incomplete": "hard and broadcast not run: daily free-tier quota exhausted"
+  }
+ ]
+}

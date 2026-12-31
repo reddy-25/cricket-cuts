@@ -176,3 +176,44 @@ sharing the machine with other projects (heavy runs held the shared `~/.ai-proje
 - About 8 to 10 s per VLM call on this machine (3 frames, 640x360). Scope `uncertain` is 2 to 7 times cheaper and
   gave the same P/R here.
 - Caveat: the synthetic frames carry large text banners that make the VLM's job easy. Real broadcasts are the test.
+
+## 2026-12-31: model calls through the shared LLM gateway
+
+### Built
+- The VLM client (`VlmConfirmer`, was `OllamaConfirmer`) now speaks the OpenAI chat-completions API to the shared
+  LiteLLM gateway (`CC_LLM_BASE_URL`, default `http://localhost:8090/v1`, containers use
+  `host.docker.internal:8090`; bearer key `CC_LLM_API_KEY` from `.env` only). Frames go as base64 JPEG data URLs,
+  the verdict schema as `response_format: json_schema`. The model is a gateway name in `CC_PIPELINE_VLM_MODEL`
+  (default `local-qwen3-vl-4b`), so no provider is wired into the code. The yes/no verify design is unchanged.
+- `CC_PIPELINE_VLM_REASONING_EFFORT` (default `none`): with thinking on, qwen3-vl spent all 256 tokens reasoning
+  and never answered. Gemini Flash rejects `none` (400 "thinking level MINIMAL is not supported"), so it runs with
+  `low`. Through LiteLLM, qwen3-vl's answer still arrives in the reasoning field (`reasoning_content`) with empty
+  `content`; the parser falls back to it, as it did for Ollama's `thinking`.
+- Retries: 429/503 up to 4 times, honouring `Retry-After` (capped at 120 s, else 2/4/8/16 s), plus dropped
+  connections (the gateway container was restarted by something else mid-run, which killed one eval). The
+  heavy-job lock is only taken for `local-*` models.
+- Whisper stays local (faster-whisper). Groq hosts `whisper-large-v3-turbo`, but the gateway has no transcription
+  route yet; see DESIGN 3.4 for what switching would take.
+
+### Numbers (synthetic, ASR on, same `out/m4` fixtures as M4; raw: `evals/results/synthetic-gateway.json`)
+
+| provider / model | scope | default P/R | hard P/R | broadcast P/R | drop in reel | VLM calls | s per VLM call |
+|---|---|---|---|---|---|---|---|
+| M4: Ollama direct, qwen3-vl:4b | uncertain | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 3 of 3 | 1 / 3 / 5 | about 8-10 |
+| gateway → Ollama, `local-qwen3-vl-4b` | uncertain | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 3 of 3 | 1 / 3 / 5 | 2.0 / 9.8 / 9.1 |
+| M4: Ollama direct, qwen3-vl:4b | all | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 2 of 3 | 7 / 7 / 10 | about 8-10 |
+| gateway → Ollama, `local-qwen3-vl-4b` | all | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 3 of 3 | 7 / 8 / 10 | 11.4 / 9.9 / 5.3 |
+| gateway → Gemini, `gemini-flash` | uncertain | 1.00 / 1.00 | not run | not run | 1 of 1 | 1 | 174 (see below) |
+
+- Through the gateway, local qwen3-vl gives the same results as calling Ollama directly, at the same cost per
+  call (the proxy hop is negligible next to 3-frame inference; a call whose prompt Ollama has cached takes 2 s).
+  Every scoreboard-backed event was confirmed in scope `all`; in `hard` the dropped catch was confirmed this time.
+- qwen3-vl still calls the dropped catch a "wicket" (0.9); it is kept as "excitement" by the no-relabel rule.
+  Gemini Flash answered "excitement" (0.98), the right label, on the one call it made.
+- **Gemini Flash could not be measured on all presets**: its free tier is 20 requests per day per model and it was
+  used up during the `hard` preset (other projects share the key; this session's probes took 3). Its one call took
+  174 s because the gateway retried the provider's 429s itself before answering. `gemini-pro` returned 429 too
+  (no free quota). Rerun `hard` and `broadcast` with `CC_PIPELINE_VLM_MODEL=gemini-flash
+  CC_PIPELINE_VLM_REASONING_EFFORT=low` after the quota resets (8 calls).
+- A daily quota outlasts the client's retries, so the job fails and RQ retries it; failing the stage rather than
+  caching "unchecked" verdicts is deliberate (a cached partial VLM stage would never be re-asked).

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,11 +15,16 @@ class ClipPlan:
 
 
 def plan_clips(
-    events: list[Candidate], scene_cuts: list[float], duration: float, cfg: PipelineSettings
+    events: list[Candidate],
+    scene_cuts: list[float],
+    duration: float,
+    cfg: PipelineSettings,
+    skip: Sequence[tuple[float, float]] = (),
 ) -> list[ClipPlan]:
     """One clip per event, starting at the last shot change before the delivery so the run-up is included.
 
-    Overlapping clips are merged, so a wicket and a milestone on the same ball become one clip.
+    Overlapping clips are merged, so a wicket and a milestone on the same ball become one clip. Spans in
+    `skip` (detected replays) are cut out of the clips, unless an event itself falls inside one.
     """
     plans: list[ClipPlan] = []
     for ev in sorted(events, key=lambda e: e.t):
@@ -31,7 +37,21 @@ def plan_clips(
             plans.append(ClipPlan(last.start, max(last.end, end), (*last.events, ev)))
         else:
             plans.append(ClipPlan(start, end, (ev,)))
-    return plans
+    return [piece for p in plans for piece in _without(p, skip)]
+
+
+def _without(plan: ClipPlan, skip: Sequence[tuple[float, float]]) -> list[ClipPlan]:
+    pieces = [(plan.start, plan.end)]
+    for a, b in skip:
+        if any(a <= e.t < b for e in plan.events):
+            continue
+        pieces = [seg for s, e in pieces for seg in ((s, min(e, a)), (max(s, b), e)) if seg[1] - seg[0] > 0.5]
+    out: list[ClipPlan] = []
+    for s, e in pieces:
+        events = tuple(ev for ev in plan.events if s <= ev.t < e)
+        if events:
+            out.append(ClipPlan(s, e, events))
+    return out
 
 
 # Which clips survive when the reel is over its length cap: wickets first, excitement last.
@@ -68,7 +88,11 @@ def render(src: Path, plans: list[ClipPlan], work: Path, out: Path) -> Path:
 
 
 def build_chapters(
-    source: str, duration: float, plans: list[ClipPlan], left_out: list[Candidate] | None = None
+    source: str,
+    duration: float,
+    plans: list[ClipPlan],
+    left_out: list[Candidate] | None = None,
+    replays: Sequence[tuple[float, float]] = (),
 ) -> ChaptersDoc:
     """Chapters for every kept event; events cut by the reel cap are listed too, with `reel_t=None`."""
     chapters: list[Chapter] = []
@@ -92,5 +116,9 @@ def build_chapters(
     ]
     chapters.sort(key=lambda c: c.t)
     return ChaptersDoc(
-        source=source, duration_s=round(duration, 2), reel_duration_s=round(offset, 2), chapters=chapters
+        source=source,
+        duration_s=round(duration, 2),
+        reel_duration_s=round(offset, 2),
+        chapters=chapters,
+        replays_skipped=[(round(a, 2), round(b, 2)) for a, b in replays],
     )

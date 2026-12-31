@@ -1,7 +1,7 @@
 import hashlib
 import json
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
@@ -11,15 +11,28 @@ from pydantic import BaseModel, TypeAdapter
 
 from app.core.config import PipelineSettings
 from app.core.logging import get_logger
-from app.models.events import AudioPeak, Candidate, ChaptersDoc, KeywordHit, Region, ScoreChange, ScoreReading
+from app.models.events import (
+    AudioPeak,
+    BatterMilestone,
+    BatterReading,
+    Candidate,
+    ChaptersDoc,
+    KeywordHit,
+    Region,
+    ScoreChange,
+    ScoreReading,
+)
 from app.models.job import Stage
 from app.pipeline import cutter, media
 from app.pipeline.asr import KeywordSpotter
 from app.pipeline.audio import AudioPeakDetector
 from app.pipeline.fusion import Fusion, scoreboard_gaps
+from app.pipeline.ocr.batters import batter_milestones
 from app.pipeline.ocr.debounce import debounce
 from app.pipeline.ocr.engine import OcrEngine
-from app.pipeline.ocr.scoreboard import ScoreboardLocator, ScoreboardReader
+from app.pipeline.ocr.scoreboard import ScoreboardLocator
+from app.pipeline.ocr.shards import EngineFactory, ShardRunner, ShardTask, plan_shards
+from app.pipeline.replays import detect_replays
 from app.pipeline.ticks import Tick, noop, throttled
 from app.pipeline.vlm import EventConfirmer
 
@@ -62,6 +75,10 @@ class ScoreboardOutput(BaseModel):
     readings: list[ScoreReading]
     changes: list[ScoreChange]
     ocr_calls: int
+    batter_region: Region | None = None
+    batter_readings: list[BatterReading] = []
+    batter_milestones: list[BatterMilestone] = []
+    shards: int = 1
 
 
 @dataclass
@@ -78,14 +95,6 @@ class PipelineResult:
     gaps: list[tuple[float, float]] = field(default_factory=list)
     readings: list[ScoreReading] = field(default_factory=list)
     wav_path: Path | None = None
-
-
-def _ticking(
-    frames: Iterator[tuple[float, media.Frame]], duration: float, tick: Tick
-) -> Iterator[tuple[float, media.Frame]]:
-    for t, frame in frames:
-        tick(t / duration)
-        yield t, frame
 
 
 def reel_keeps(c: Candidate, cfg: PipelineSettings) -> bool:
@@ -154,6 +163,7 @@ class PipelineRunner:
         fusion: Fusion,
         confirmer: EventConfirmer,
         tracer: trace.Tracer,
+        ocr_factory: EngineFactory | None = None,
     ) -> None:
         self._cfg = cfg
         self._audio = audio
@@ -162,6 +172,7 @@ class PipelineRunner:
         self._fusion = fusion
         self._confirmer = confirmer
         self._tracer = tracer
+        self._ocr_factory = ocr_factory
         self._log = get_logger(__name__)
 
     def run(
@@ -221,7 +232,7 @@ class PipelineRunner:
         peaks = stage(Stage.AUDIO, audio, TypeAdapter(list[AudioPeak]))
         board = stage(
             Stage.SCOREBOARD,
-            lambda: self._scoreboard(video, info, tick_for(Stage.SCOREBOARD)),
+            lambda: self._scoreboard(video, info, work, cache.key(Stage.SCOREBOARD), tick_for(Stage.SCOREBOARD)),
             TypeAdapter(ScoreboardOutput),
         )
         keywords = stage(
@@ -232,7 +243,7 @@ class PipelineRunner:
         gaps = scoreboard_gaps(board.readings, self._cfg.fusion_gap_min_s)
         candidates = stage(
             Stage.FUSION,
-            lambda: self._fusion.fuse(board.changes, peaks, keywords, gaps),
+            lambda: self._fusion.fuse(board.changes, peaks, keywords, gaps, board.batter_milestones),
             TypeAdapter(list[Candidate]),
         )
         confirmed = stage(
@@ -246,11 +257,14 @@ class PipelineRunner:
 
         def cut() -> ChaptersDoc:
             scenes = media.detect_scene_cuts(video, self._cfg.cut_scene_threshold)
-            plans = cutter.plan_clips(keep, scenes, info.duration_s, self._cfg)
+            replays: list[tuple[float, float]] = []
+            if self._cfg.cut_skip_replays:
+                replays = detect_replays(video, info, sorted({c.t for c in keep}), gaps, self._cfg)
+            plans = cutter.plan_clips(keep, scenes, info.duration_s, self._cfg, skip=replays)
             plans, dropped = cutter.cap_reel(plans, self._cfg.reel_max_s)
             if render and plans:
                 cutter.render(video, plans, work, highlights)
-            return cutter.build_chapters(video.name, info.duration_s, plans, dropped)
+            return cutter.build_chapters(video.name, info.duration_s, plans, dropped, replays)
 
         chapters = stage(Stage.CUT, cut, TypeAdapter(ChaptersDoc))
         chapters_path = work / "chapters.json"
@@ -272,13 +286,29 @@ class PipelineRunner:
             wav_path=Path(wav_path) if wav_path else None,
         )
 
-    def _scoreboard(self, video: Path, info: media.VideoInfo, tick: Tick = noop) -> ScoreboardOutput:
-        n = self._cfg.ocr_locate_samples
+    def _scoreboard(
+        self, video: Path, info: media.VideoInfo, work: Path, key: str, tick: Tick = noop
+    ) -> ScoreboardOutput:
+        cfg = self._cfg
+        n = cfg.ocr_locate_samples
         every = max(1.0, info.duration_s / (n + 1))
         samples = (f for _, f in media.iter_frames(video, info, every_s=every))
-        region = ScoreboardLocator(self._ocr).locate(samples)
-        reader = ScoreboardReader(self._ocr, fmt=self._cfg.score_format)
-        crops = media.iter_frames(video, info, every_s=self._cfg.ocr_interval_s, crop=region)
-        readings = reader.read(_ticking(crops, info.duration_s, tick))
-        changes = debounce(readings, confirm=self._cfg.ocr_debounce_samples, max_run_jump=self._cfg.ocr_max_run_jump)
-        return ScoreboardOutput(region=region, readings=readings, changes=changes, ocr_calls=reader.ocr_calls)
+        regions = ScoreboardLocator(self._ocr).locate_regions(samples, batters=cfg.ocr_batters)
+        tasks = [
+            ShardTask(video, info, regions, start, end, cfg.ocr_interval_s, cfg.score_format)
+            for start, end in plan_shards(info.duration_s, cfg.shard_s, cfg.ocr_interval_s)
+        ]
+        outputs = ShardRunner(work / "shards", key, cfg.shard_workers, self._ocr_factory).run(tasks, self._ocr, tick)
+        readings = [r for o in outputs for r in o.readings]
+        batter_readings = [r for o in outputs for r in o.batter_readings]
+        changes = debounce(readings, confirm=cfg.ocr_debounce_samples, max_run_jump=cfg.ocr_max_run_jump)
+        return ScoreboardOutput(
+            region=regions.score,
+            readings=readings,
+            changes=changes,
+            ocr_calls=sum(o.ocr_calls for o in outputs),
+            batter_region=regions.batters,
+            batter_readings=batter_readings,
+            batter_milestones=batter_milestones(batter_readings, confirm=cfg.ocr_debounce_samples),
+            shards=len(tasks),
+        )

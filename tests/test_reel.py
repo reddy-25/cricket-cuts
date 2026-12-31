@@ -1,6 +1,6 @@
 from app.core.config import PipelineSettings
 from app.models.events import Candidate, EventType
-from app.pipeline.cutter import ClipPlan, build_chapters, cap_reel
+from app.pipeline.cutter import ClipPlan, build_chapters, cap_reel, plan_clips
 from app.pipeline.runner import reel_keeps
 
 
@@ -31,3 +31,12 @@ def test_low_confidence_moments_need_the_vlm_and_the_vlm_cannot_delete_scoreboar
     assert not reel_keeps(
         _c(EventType.FOUR, 10, confirmed=False), cfg.model_copy(update={"reel_vlm_veto_scoreboard": True})
     )
+
+
+def test_replay_after_an_event_is_cut_out_of_its_clip() -> None:
+    six = _c(EventType.SIX, 100.0)
+    [plan] = plan_clips([six], [], 400, PipelineSettings(cut_post_s=20.0), skip=[(104.0, 114.0)])
+    assert (plan.start, plan.end) == (92.0, 104.0)
+    # A replay span that contains an event (the 'hard' fixture's hidden four) is never cut.
+    [kept] = plan_clips([six], [], 400, PipelineSettings(), skip=[(95.0, 110.0)])
+    assert (kept.start, kept.end) == (92.0, 106.0)

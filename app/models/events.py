@@ -44,6 +44,18 @@ class ScoreChange(BaseModel):
         return self.after.wickets - self.before.wickets
 
 
+class BatterReading(BaseModel):
+    t: float
+    text: str
+    batters: dict[str, int]  # name -> runs, as read from the batting strip
+
+
+class BatterMilestone(BaseModel):
+    t: float  # first sighting of the batter's new total on screen
+    name: str
+    runs: int  # 50, 100, 150 or 200
+
+
 class KeywordHit(BaseModel):
     t: float
     word: str
@@ -81,3 +93,4 @@ class ChaptersDoc(BaseModel):
     duration_s: float
     reel_duration_s: float
     chapters: list[Chapter]
+    replays_skipped: list[tuple[float, float]] = Field(default_factory=list)

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import PipelineSettings
-from app.models.events import Candidate, Chapter, ChaptersDoc
+from app.models.events import Candidate, Chapter, ChaptersDoc, EventType
 from app.pipeline import media
 
 
@@ -34,6 +34,32 @@ def plan_clips(
     return plans
 
 
+# Which clips survive when the reel is over its length cap: wickets first, excitement last.
+_PRIORITY = {EventType.WICKET: 0, EventType.SIX: 1, EventType.MILESTONE: 2, EventType.FOUR: 3, EventType.EXCITEMENT: 4}
+
+
+def cap_reel(plans: list[ClipPlan], max_s: float) -> tuple[list[ClipPlan], list[Candidate]]:
+    """Drop the lowest-priority clips until the reel fits in `max_s`; returns kept plans and dropped events.
+
+    A clip ranks by its best event (type priority, then confidence). Kept clips stay in match order.
+    """
+    total = sum(p.end - p.start for p in plans)
+    if total <= max_s:
+        return plans, []
+
+    def rank(p: ClipPlan) -> tuple[int, float]:
+        return min((_PRIORITY[e.type], -e.confidence) for e in p.events)
+
+    keep = set(range(len(plans)))
+    for i in sorted(range(len(plans)), key=lambda i: rank(plans[i]), reverse=True):
+        if total <= max_s:
+            break
+        keep.discard(i)
+        total -= plans[i].end - plans[i].start
+    dropped = [e for i, p in enumerate(plans) if i not in keep for e in p.events]
+    return [p for i, p in enumerate(plans) if i in keep], dropped
+
+
 def render(src: Path, plans: list[ClipPlan], work: Path, out: Path) -> Path:
     clips_dir = work / "clips"
     clips_dir.mkdir(parents=True, exist_ok=True)
@@ -41,7 +67,10 @@ def render(src: Path, plans: list[ClipPlan], work: Path, out: Path) -> Path:
     return media.concat_clips(clips, out)
 
 
-def build_chapters(source: str, duration: float, plans: list[ClipPlan]) -> ChaptersDoc:
+def build_chapters(
+    source: str, duration: float, plans: list[ClipPlan], left_out: list[Candidate] | None = None
+) -> ChaptersDoc:
+    """Chapters for every kept event; events cut by the reel cap are listed too, with `reel_t=None`."""
     chapters: list[Chapter] = []
     offset = 0.0
     for p in plans:
@@ -57,6 +86,11 @@ def build_chapters(source: str, duration: float, plans: list[ClipPlan]) -> Chapt
                 )
             )
         offset += p.end - p.start
+    chapters += [
+        Chapter(type=e.type, t=e.t, reel_t=None, confidence=e.confidence, signals=e.signals, detail=e.detail)
+        for e in left_out or []
+    ]
+    chapters.sort(key=lambda c: c.t)
     return ChaptersDoc(
         source=source, duration_s=round(duration, 2), reel_duration_s=round(offset, 2), chapters=chapters
     )

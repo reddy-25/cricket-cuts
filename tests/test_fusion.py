@@ -50,3 +50,19 @@ def test_unexplained_loud_roar_is_low_confidence_excitement_and_keywords_boost()
     assert exc.type == EventType.EXCITEMENT and exc.confidence < PipelineSettings().fusion_min_confidence
     [kw] = fusion.fuse([], peaks, [KeywordHit(t=52, word="caught", event_type=EventType.WICKET)])
     assert kw.type == EventType.WICKET and kw.confidence > exc.confidence
+
+
+def test_score_revealed_after_a_replay_searches_the_hidden_span() -> None:
+    # Replay hides the board from 125 to 150. The four's roar (130.6) is inside the gap; a dropped-catch
+    # roar (145.6) is nearer the usual lag. The keyword "four" decides; the other roar is kept for the VLM.
+    peaks = [_peak(130.6, 7.0), _peak(145.6, 7.5)]
+    kw = [KeywordHit(t=132.0, word="four", event_type=EventType.FOUR)]
+    [four] = fusion.fuse([_change(150, (56, 2), (60, 2))], peaks, kw, gaps=[(125.0, 150.0)])
+    assert (four.t, four.alternatives, four.signals["gap"]) == (130.6, [145.6], 1.0)
+
+
+def test_keyword_lowers_the_bar_for_an_unexplained_roar() -> None:
+    peaks = [_peak(145.6, 6.0)]
+    assert fusion.fuse([], peaks, []) == []
+    [drop] = fusion.fuse([], peaks, [KeywordHit(t=146.5, word="dropped", event_type=EventType.EXCITEMENT)])
+    assert drop.type == EventType.EXCITEMENT and drop.confidence < 0.5

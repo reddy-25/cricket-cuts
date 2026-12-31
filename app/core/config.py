@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,18 +28,29 @@ class PipelineSettings(BaseSettings):
     fusion_audio_lag_s: float = 5.0
     fusion_default_score_lag_s: float = 6.0
     fusion_audio_only_min_strength: float = 8.0
+    fusion_keyword_peak_min_strength: float = 5.0  # lower bar for an unexplained peak with a keyword near it
     fusion_min_confidence: float = 0.5
+    fusion_keyword_window_s: float = 8.0  # a keyword counts if spoken within this long after the roar onset
+    fusion_gap_min_s: float = 4.0  # a scoreboard absence this long is a gap (replay, ad break)
 
     cut_pre_s: float = 8.0
     cut_post_s: float = 6.0
     cut_max_backoff_s: float = 15.0
     cut_scene_threshold: float = 10.0
 
+    # What goes into the reel (decided on the user's behalf, see docs/PROGRESS.md):
+    # low-confidence moments (drops, reviews: no scoreboard change) only when the VLM confirms them.
+    reel_low_confidence: Literal["never", "vlm_confirmed", "always"] = "vlm_confirmed"
+    reel_vlm_veto_scoreboard: bool = False  # a VLM "no" cannot delete a scoreboard-backed event
+    reel_max_s: float = 600.0  # 10-minute cap; lowest-priority clips are dropped first
+
     asr_enabled: bool = False
     asr_model: str = "small.en"
     vlm_enabled: bool = False
     vlm_model: str = "qwen3-vl:4b"
     vlm_frames: int = 3
+    vlm_scope: Literal["all", "uncertain"] = "uncertain"
+    vlm_uncertain_below: float = 0.75
 
 
 class Settings(BaseSettings):
@@ -59,10 +70,18 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8192
 
     ollama_url: str = "http://localhost:11434"
+    # Machine-wide lock shared with other heavy jobs on this host (Whisper, VLM batches). Empty = no lock.
+    heavy_lock_dir: Path | None = None
+    stale_job_after_s: int = 1800  # the reaper requeues RUNNING jobs whose row has not moved for this long
     otel_endpoint: str | None = None
     service_name: str = "cricket-cuts"
 
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
+
+    @field_validator("heavy_lock_dir", "otel_endpoint", mode="before")
+    @classmethod
+    def _empty_is_none(cls, v: object) -> object:
+        return None if v == "" else v
 
     @property
     def uploads_dir(self) -> Path:

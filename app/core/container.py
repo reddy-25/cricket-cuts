@@ -1,11 +1,13 @@
 """Composition root: the only place that knows which implementation backs each interface."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from opentelemetry import trace
 from sqlalchemy import Engine, create_engine
 
 from app.core.config import Settings
+from app.core.heavylock import HeavyLock
 from app.core.telemetry import configure_tracing
 from app.pipeline.asr import KeywordSpotter, NullKeywordSpotter
 from app.pipeline.audio import EnergyPeakDetector
@@ -20,6 +22,7 @@ from app.services.highlights import HighlightService
 from app.services.jobs import JobService
 from app.services.progress import InMemoryProgressBus, ProgressBus, RedisProgressBus
 from app.services.queue import InlineJobQueue, JobQueue, RqJobQueue
+from app.services.reaper import StaleJobReaper
 from app.services.storage import LocalStorage
 
 
@@ -43,20 +46,31 @@ class Container:
             self._runner = build_runner(self.settings, self.tracer, self._ocr)
         return self._runner
 
+    def reaper(self) -> StaleJobReaper:
+        return StaleJobReaper(self.jobs_repo, self.queue, self.bus, timedelta(seconds=self.settings.stale_job_after_s))
+
     def highlight_service(self) -> HighlightService:
         return HighlightService(self.jobs_repo, self.events_repo, self.runner(), self.storage, self.bus, self.tracer)
 
 
 def build_runner(settings: Settings, tracer: trace.Tracer, ocr: OcrEngine | None = None) -> PipelineRunner:
     cfg = settings.pipeline
+    lock = HeavyLock(settings.heavy_lock_dir)
     spotter: KeywordSpotter = NullKeywordSpotter()
     if cfg.asr_enabled:
         from app.pipeline.asr import WhisperKeywordSpotter
 
-        spotter = WhisperKeywordSpotter(cfg.asr_model)
+        spotter = WhisperKeywordSpotter(cfg.asr_model, lock=lock)
     confirmer: EventConfirmer = PassThroughConfirmer()
     if cfg.vlm_enabled:
-        confirmer = OllamaConfirmer(settings.ollama_url, cfg.vlm_model, cfg.vlm_frames)
+        confirmer = OllamaConfirmer(
+            settings.ollama_url,
+            cfg.vlm_model,
+            cfg.vlm_frames,
+            scope=cfg.vlm_scope,
+            uncertain_below=cfg.vlm_uncertain_below,
+            lock=lock,
+        )
     return PipelineRunner(
         cfg, EnergyPeakDetector(cfg), ocr or RapidOcrEngine(), spotter, RuleFusion(cfg), confirmer, tracer
     )

@@ -64,6 +64,7 @@ class Candidate(BaseModel):
     signals: dict[str, float] = Field(default_factory=dict)
     detail: str | None = None
     confirmed: bool | None = None  # None = not checked by the VLM
+    alternatives: list[float] = Field(default_factory=list)  # other plausible times, for the VLM to tie-break
 
 
 class Chapter(BaseModel):

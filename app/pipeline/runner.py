@@ -1,7 +1,7 @@
 import hashlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
@@ -16,13 +16,14 @@ from app.models.job import Stage
 from app.pipeline import cutter, media
 from app.pipeline.asr import KeywordSpotter
 from app.pipeline.audio import AudioPeakDetector
-from app.pipeline.fusion import Fusion
+from app.pipeline.fusion import Fusion, scoreboard_gaps
 from app.pipeline.ocr.debounce import debounce
 from app.pipeline.ocr.engine import OcrEngine
 from app.pipeline.ocr.scoreboard import ScoreboardLocator, ScoreboardReader
+from app.pipeline.ticks import Tick, noop, throttled
 from app.pipeline.vlm import EventConfirmer
 
-PIPELINE_VERSION = "1"
+PIPELINE_VERSION = "2"
 ProgressFn = Callable[[Stage, float], None]
 T = TypeVar("T")
 
@@ -43,7 +44,7 @@ _CONFIG_PREFIX = {
     Stage.ASR: ("asr_",),
     Stage.FUSION: ("fusion_",),
     Stage.VLM: ("vlm_",),
-    Stage.CUT: ("cut_",),
+    Stage.CUT: ("cut_", "reel_"),
 }
 _DEPS = {
     Stage.EXTRACT: (),
@@ -73,6 +74,28 @@ class PipelineResult:
     candidates: list[Candidate] = field(default_factory=list)
     score_changes: list[ScoreChange] = field(default_factory=list)
     audio_peaks: list[AudioPeak] = field(default_factory=list)
+    keywords: list[KeywordHit] = field(default_factory=list)
+    gaps: list[tuple[float, float]] = field(default_factory=list)
+    readings: list[ScoreReading] = field(default_factory=list)
+    wav_path: Path | None = None
+
+
+def _ticking(
+    frames: Iterator[tuple[float, media.Frame]], duration: float, tick: Tick
+) -> Iterator[tuple[float, media.Frame]]:
+    for t, frame in frames:
+        tick(t / duration)
+        yield t, frame
+
+
+def reel_keeps(c: Candidate, cfg: PipelineSettings) -> bool:
+    """Whether a confirmed-stage candidate goes into the reel (chapters list everything that does)."""
+    backed = bool(c.signals.get("scoreboard"))
+    if c.confirmed is False:
+        return backed and not cfg.reel_vlm_veto_scoreboard
+    if backed or c.confidence >= cfg.fusion_min_confidence:
+        return True
+    return cfg.reel_low_confidence == "always" or (cfg.reel_low_confidence == "vlm_confirmed" and c.confirmed is True)
 
 
 class Pipeline(Protocol):
@@ -151,6 +174,12 @@ class PipelineRunner:
         cached: list[str] = []
         done = 0.0
 
+        def tick_for(st: Stage) -> Tick:
+            if on_progress is None:
+                return noop
+            start = done
+            return throttled(lambda frac: on_progress(st, start + _WEIGHTS[st] * frac))
+
         def stage(st: Stage, fn: Callable[[], T], adapter: TypeAdapter[T]) -> T:
             nonlocal done
             if on_progress:
@@ -190,26 +219,38 @@ class PipelineRunner:
             return self._audio.detect(samples, rate)
 
         peaks = stage(Stage.AUDIO, audio, TypeAdapter(list[AudioPeak]))
-        board = stage(Stage.SCOREBOARD, lambda: self._scoreboard(video, info), TypeAdapter(ScoreboardOutput))
-        keywords = stage(
-            Stage.ASR, lambda: self._spotter.spot(Path(wav_path)) if wav_path else [], TypeAdapter(list[KeywordHit])
+        board = stage(
+            Stage.SCOREBOARD,
+            lambda: self._scoreboard(video, info, tick_for(Stage.SCOREBOARD)),
+            TypeAdapter(ScoreboardOutput),
         )
+        keywords = stage(
+            Stage.ASR,
+            lambda: self._spotter.spot(Path(wav_path), tick_for(Stage.ASR)) if wav_path else [],
+            TypeAdapter(list[KeywordHit]),
+        )
+        gaps = scoreboard_gaps(board.readings, self._cfg.fusion_gap_min_s)
         candidates = stage(
-            Stage.FUSION, lambda: self._fusion.fuse(board.changes, peaks, keywords), TypeAdapter(list[Candidate])
+            Stage.FUSION,
+            lambda: self._fusion.fuse(board.changes, peaks, keywords, gaps),
+            TypeAdapter(list[Candidate]),
         )
         confirmed = stage(
-            Stage.VLM, lambda: [self._confirmer.confirm(video, c) for c in candidates], TypeAdapter(list[Candidate])
+            Stage.VLM,
+            lambda: self._confirmer.confirm(video, candidates, tick_for(Stage.VLM)),
+            TypeAdapter(list[Candidate]),
         )
-        keep = [c for c in confirmed if c.confidence >= self._cfg.fusion_min_confidence and c.confirmed is not False]
+        keep = [c for c in confirmed if reel_keeps(c, self._cfg)]
 
         highlights = work / "highlights.mp4"
 
         def cut() -> ChaptersDoc:
             scenes = media.detect_scene_cuts(video, self._cfg.cut_scene_threshold)
             plans = cutter.plan_clips(keep, scenes, info.duration_s, self._cfg)
+            plans, dropped = cutter.cap_reel(plans, self._cfg.reel_max_s)
             if render and plans:
                 cutter.render(video, plans, work, highlights)
-            return cutter.build_chapters(video.name, info.duration_s, plans)
+            return cutter.build_chapters(video.name, info.duration_s, plans, dropped)
 
         chapters = stage(Stage.CUT, cut, TypeAdapter(ChaptersDoc))
         chapters_path = work / "chapters.json"
@@ -225,14 +266,19 @@ class PipelineRunner:
             candidates=confirmed,
             score_changes=board.changes,
             audio_peaks=peaks,
+            keywords=keywords,
+            gaps=gaps,
+            readings=board.readings,
+            wav_path=Path(wav_path) if wav_path else None,
         )
 
-    def _scoreboard(self, video: Path, info: media.VideoInfo) -> ScoreboardOutput:
+    def _scoreboard(self, video: Path, info: media.VideoInfo, tick: Tick = noop) -> ScoreboardOutput:
         n = self._cfg.ocr_locate_samples
         every = max(1.0, info.duration_s / (n + 1))
         samples = (f for _, f in media.iter_frames(video, info, every_s=every))
         region = ScoreboardLocator(self._ocr).locate(samples)
         reader = ScoreboardReader(self._ocr, fmt=self._cfg.score_format)
-        readings = reader.read(media.iter_frames(video, info, every_s=self._cfg.ocr_interval_s, crop=region))
+        crops = media.iter_frames(video, info, every_s=self._cfg.ocr_interval_s, crop=region)
+        readings = reader.read(_ticking(crops, info.duration_s, tick))
         changes = debounce(readings, confirm=self._cfg.ocr_debounce_samples, max_run_jump=self._cfg.ocr_max_run_jump)
         return ScoreboardOutput(region=region, readings=readings, changes=changes, ocr_calls=reader.ocr_calls)

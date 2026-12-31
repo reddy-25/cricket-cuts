@@ -6,6 +6,7 @@ from pydantic import BaseModel
 class LabeledEvent(BaseModel):
     type: str
     t: float
+    optional: bool = False  # truth only: a match is neither a TP nor an FP, a miss is not an FN
 
 
 class TypeScore(BaseModel):
@@ -35,6 +36,7 @@ class EvalReport(BaseModel):
     matches: list[tuple[LabeledEvent, LabeledEvent]]
     false_positives: list[LabeledEvent]
     false_negatives: list[LabeledEvent]
+    optional_found: list[LabeledEvent] = []
 
     def summary(self) -> dict[str, object]:
         def row(s: TypeScore) -> dict[str, object]:
@@ -52,6 +54,7 @@ class EvalReport(BaseModel):
             "overall": row(self.overall),
             "per_type": {k: row(v) for k, v in sorted(self.per_type.items())},
             "mean_abs_offset_s": self.mean_abs_offset_s,
+            "optional_found": len(self.optional_found),
         }
 
 
@@ -68,15 +71,19 @@ def match_events(predicted: list[LabeledEvent], truth: list[LabeledEvent], toler
         for j, g in enumerate(truth)
         if p.type == g.type and abs(p.t - g.t) <= tolerance_s
     )
+    optional_found: list[LabeledEvent] = []
     for _, i, j in pairs:
         if i in used_p or j in used_t:
             continue
         used_p.add(i)
         used_t.add(j)
-        matches.append((predicted[i], truth[j]))
+        if truth[j].optional:
+            optional_found.append(truth[j])
+        else:
+            matches.append((predicted[i], truth[j]))
 
     fps = [p for i, p in enumerate(predicted) if i not in used_p]
-    fns = [g for j, g in enumerate(truth) if j not in used_t]
+    fns = [g for j, g in enumerate(truth) if j not in used_t and not g.optional]
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
     for p, _ in matches:
         counts[p.type][0] += 1
@@ -95,4 +102,5 @@ def match_events(predicted: list[LabeledEvent], truth: list[LabeledEvent], toler
         matches=sorted(matches, key=lambda m: m[1].t),
         false_positives=fps,
         false_negatives=fns,
+        optional_found=optional_found,
     )

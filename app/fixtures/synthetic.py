@@ -1,7 +1,9 @@
 """Deterministic synthetic 'match' video with known events, so tests never need broadcast footage.
 
 Frames are drawn with Pillow (the Homebrew ffmpeg build has no drawtext) and piped to ffmpeg with a
-generated soundtrack: steady crowd noise plus a roar swell after every boundary and wicket.
+generated soundtrack: steady crowd noise, a roar swell after every boundary and wicket, and (when a local
+TTS engine exists) spoken commentary. Event graphics ("FOUR", "WICKET") give the VLM something to confirm,
+and the `broadcast` preset adds real replays: earlier frames shown again with the scoreboard hidden.
 """
 
 import json
@@ -13,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from app.fixtures import tts
 from app.models.events import EventType
 
 
@@ -39,6 +42,11 @@ class SyntheticSpec:
     roar_delay_s: float = 0.6
     glitch_at_s: float | None = 58.0  # one frame-burst showing a misread-looking score, which must be ignored
     hidden: tuple[tuple[float, float], ...] = ()  # spans with no scoreboard on screen (replays, ad breaks)
+    # (start, end, source_start): re-show the action from source_start, scoreboard hidden, "REPLAY" logo.
+    replays: tuple[tuple[float, float, float], ...] = ()
+    commentary: bool = True  # spoken lines via local TTS; skipped silently when no engine is installed
+    graphics: bool = True  # "FOUR" / "SIX" / "WICKET" / "DROPPED" banners 2-8 s after the event
+    speech_gain: float = 0.1  # speech RMS: the commentary mic sits well above the crowd (murmur RMS ~0.02)
     deliveries: tuple[Delivery, ...] = field(
         default_factory=lambda: (
             Delivery(10, 1),
@@ -67,15 +75,25 @@ def hard_spec() -> SyntheticSpec:
     return SyntheticSpec(deliveries=deliveries, hidden=((125.0, 150.0),))
 
 
-PRESETS = {"default": SyntheticSpec, "hard": hard_spec}
+def broadcast_spec() -> SyntheticSpec:
+    """Replays the way broadcasts do them: a few seconds after the six and the second wicket, the action is
+    shown again with the scoreboard off, so both score updates are only revealed when the replay ends."""
+    return SyntheticSpec(replays=((104.0, 114.0, 94.0), (164.0, 171.0, 155.0)))
+
+
+PRESETS = {"default": SyntheticSpec, "hard": hard_spec, "broadcast": broadcast_spec}
 
 
 def truth_events(spec: SyntheticSpec) -> list[dict[str, object]]:
+    """Scored events. A crowd roar with no scoreboard change (a dropped catch) is `optional`: finding it is
+    neither rewarded nor punished, since whether it belongs in a reel is a product choice."""
     events: list[dict[str, object]] = []
     runs = spec.start_runs
     for d in spec.deliveries:
         before = runs
         runs += d.runs
+        if d.roar and not d.runs and not d.wicket:
+            events.append({"type": EventType.EXCITEMENT.value, "t": d.t, "optional": True})
         if d.wicket:
             events.append({"type": EventType.WICKET.value, "t": d.t})
         if d.runs == 6:
@@ -97,6 +115,48 @@ def _score_at(spec: SyntheticSpec, t: float) -> tuple[int, int, int]:
     return runs, wkts, balls
 
 
+def _label(d: Delivery) -> str | None:
+    if d.wicket:
+        return "WICKET"
+    if d.runs == 6:
+        return "SIX"
+    if d.runs == 4:
+        return "FOUR"
+    return "DROPPED" if d.roar else None
+
+
+def commentary_lines(spec: SyntheticSpec) -> list[tuple[float, str]]:
+    """What a commentator says and when. Between balls the chatter deliberately contains 'out' and 'four'
+    in harmless phrases, which a naive keyword spotter would turn into false events."""
+    lines: list[tuple[float, str]] = []
+    runs = spec.start_runs
+    chatter = [
+        "Here he comes, running in from the pavilion end.",
+        "He will want to get out of this quiet spell.",
+        "Fielders spread out on the off side now.",
+        "Just the one there, they jog through.",
+        "Four fielders inside the ring for this one.",
+    ]
+    for i, d in enumerate(spec.deliveries):
+        before = runs
+        runs += d.runs
+        lines.append((d.t - 4.5, chatter[i % len(chatter)]))
+        if d.wicket:
+            said = "Gone! Clean bowled him, what a delivery." if i % 2 else "Caught! He is out, taken at mid wicket."
+        elif d.runs == 6:
+            said = "That is huge, a massive six, right out of the ground!"
+        elif d.runs == 4:
+            said = "Cracking shot, that races away for four!"
+        elif d.roar:
+            said = "Oh, dropped! He has put down a sitter."
+        else:
+            continue
+        if before // 50 < runs // 50:
+            said += f" And that brings up the {runs // 50 * 50} for the team."
+        lines.append((d.t + 1.0, said))
+    return lines
+
+
 def _soundtrack(spec: SyntheticSpec, rate: int, rng: np.random.Generator) -> np.ndarray:
     n = int(spec.duration_s * rate)
     t = np.arange(n) / rate
@@ -113,6 +173,15 @@ def _soundtrack(spec: SyntheticSpec, rate: int, rng: np.random.Generator) -> np.
         env = np.minimum(env_t / 0.6, 1.0) * np.exp(-np.maximum(env_t - 1.0, 0) / 1.2)
         idx = np.nonzero((t >= start) & (t < start + length))[0]
         base[idx] += rng.normal(0, 1, len(idx)) * 0.18 * env
+    if spec.commentary:
+        for at, text in commentary_lines(spec):
+            speech = tts.synthesize(text, rate)
+            if speech is None:
+                break
+            speech = speech * (spec.speech_gain / (float(np.sqrt(np.mean(speech**2))) + 1e-9))
+            i = int(at * rate)
+            seg = base[i : i + len(speech)]
+            seg += speech[: len(seg)]
     return np.clip(base, -1, 1)
 
 
@@ -131,8 +200,28 @@ def generate(out: Path, spec: SyntheticSpec | None = None, seed: int = 7) -> tup
         w.writeframes(pcm.tobytes())
 
     font = ImageFont.load_default(size=24)
+    big = ImageFont.load_default(size=56)
     # Each delivery starts with a cut to the wide shot 6 s before the ball; between balls it is a close-up.
     wide_from = [d.t - 6.0 for d in spec.deliveries]
+    banners = [(d.t + 2.0, d.t + 8.0, label) for d in spec.deliveries if (label := _label(d))]
+
+    def scene(t: float) -> Image.Image:
+        wide = any(w <= t < w + 9.0 for w in wide_from)
+        img = Image.new("RGB", (spec.width, spec.height), (46, 125, 50) if wide else (70, 40, 120))
+        draw = ImageDraw.Draw(img)
+        if wide:
+            draw.rectangle([290, 90, 350, 270], fill=(200, 180, 120))  # the pitch
+            bx = 320 + int(120 * np.sin(t * 2.1))
+            draw.ellipse([bx - 5, 180 - 5, bx + 5, 180 + 5], fill=(230, 30, 30))
+        else:
+            draw.ellipse([250, 60, 390, 260], fill=(235, 200, 170))  # a 'player' close-up
+        if spec.graphics:
+            for a, b, label in banners:
+                if a <= t < b:
+                    draw.rectangle([150, 20, 490, 100], fill=(200, 20, 40) if label == "WICKET" else (250, 190, 0))
+                    draw.text((320, 60), label, font=big, fill=(255, 255, 255), anchor="mm")
+        return img
+
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -172,20 +261,17 @@ def generate(out: Path, spec: SyntheticSpec | None = None, seed: int = 7) -> tup
     assert proc.stdin is not None
     for i in range(int(spec.duration_s * spec.fps)):
         t = i / spec.fps
-        wide = any(w <= t < w + 9.0 for w in wide_from)
-        img = Image.new("RGB", (spec.width, spec.height), (46, 125, 50) if wide else (70, 40, 120))
+        replay = next((r for r in spec.replays if r[0] <= t < r[1]), None)
+        img = scene(replay[2] + t - replay[0]) if replay else scene(t)
         draw = ImageDraw.Draw(img)
-        if wide:
-            draw.rectangle([290, 90, 350, 270], fill=(200, 180, 120))  # the pitch
-            bx = 320 + int(120 * np.sin(t * 2.1))
-            draw.ellipse([bx - 5, 180 - 5, bx + 5, 180 + 5], fill=(230, 30, 30))
-        else:
-            draw.ellipse([250, 60, 390, 260], fill=(235, 200, 170))  # a 'player' close-up
         runs, wkts, balls = _score_at(spec, t)
         text = f"{spec.team} {runs}/{wkts}  {balls // 6}.{balls % 6}"
         if spec.glitch_at_s is not None and spec.glitch_at_s <= t < spec.glitch_at_s + 0.9:
             text = f"{spec.team} {runs + 30}/{wkts + 6}  {balls // 6}.{balls % 6}"
-        if not any(a <= t < b for a, b in spec.hidden):
+        if replay:
+            draw.rectangle([spec.width - 150, 16, spec.width - 16, 52], fill=(240, 240, 240))
+            draw.text((spec.width - 140, 20), "REPLAY", font=font, fill=(20, 20, 20))
+        elif not any(a <= t < b for a, b in spec.hidden):
             draw.rectangle([16, spec.height - 54, 276, spec.height - 14], fill=(12, 24, 70))
             draw.text((28, spec.height - 48), text, font=font, fill=(255, 255, 255))
         proc.stdin.write(img.tobytes())

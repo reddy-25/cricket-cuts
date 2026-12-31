@@ -105,11 +105,15 @@ class OllamaConfirmer:
         )
         resp.raise_for_status()
         self.calls += 1
+        raw = resp.json().get("message", {}).get("content", "")
         try:
-            answer = json.loads(resp.json()["message"]["content"])
-            return Answer(str(answer.get("event", "none")), float(answer.get("confidence", 0.0)), str(answer))
-        except (ValueError, KeyError, TypeError):
-            return Answer("none", 0.0, "unparseable answer")
+            answer = json.loads(raw)
+            return Answer(
+                str(answer.get("event", "none")), float(answer.get("confidence", 0.0)), str(answer.get("reason", ""))
+            )
+        except (ValueError, KeyError, TypeError, AttributeError):
+            self._log.warning("vlm_unparseable", raw=str(raw)[:300])
+            return Answer("none", 0.0, f"unparseable answer: {str(raw)[:80]}")
 
     def confirm(self, video: Path, candidates: list[Candidate], tick: Tick = noop) -> list[Candidate]:
         todo = [i for i, c in enumerate(candidates) if self._in_scope(c)]
@@ -139,7 +143,7 @@ class OllamaConfirmer:
                     "signals": {**c.signals, "vlm": 0.0},
                     "confidence": round(c.confidence * 0.5, 3),
                     "alternatives": [],
-                    "detail": _join(c.detail, f"vlm: {answers[0][1].label}"),
+                    "detail": _join(c.detail, f"vlm: {answers[0][1].label} ({answers[0][1].reason[:80]})"),
                 }
             )
         t, best = max(good, key=lambda ta: ta[1].confidence)
